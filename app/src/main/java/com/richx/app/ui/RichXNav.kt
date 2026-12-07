@@ -1,0 +1,150 @@
+package com.richx.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.richx.app.ui.components.RichXBottomBar
+import com.richx.app.ui.screens.AccountsScreen
+import com.richx.app.ui.screens.DiscordScreen
+import com.richx.app.ui.screens.HomeScreen
+import com.richx.app.ui.screens.PresetEditorScreen
+import com.richx.app.ui.screens.PresetsScreen
+import com.richx.app.ui.screens.SettingsScreen
+import com.richx.app.ui.theme.RichXColors
+
+@Composable
+fun RichXRoot() {
+    val viewModel: AppViewModel = viewModel()
+    val data by viewModel.data.collectAsStateWithLifecycle()
+    val connection by viewModel.connection.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val route = backStack?.destination?.route
+    val topLevel = setOf("home", "presets", "accounts", "settings")
+
+    val toggleEnabled: (Boolean) -> Unit = { want ->
+        if (!want) {
+            viewModel.stopPresence()
+        } else if (data.activeAccount == null) {
+            navController.navigate("accounts")
+        } else if (data.activePreset == null) {
+            navController.navigate("presets")
+        } else {
+            viewModel.setEnabled(true)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(RichXColors.Black)) {
+        NavHost(
+            navController = navController,
+            startDestination = "home",
+            modifier = Modifier.fillMaxSize()
+        ) {
+            composable("home") {
+                HomeScreen(
+                    data = data,
+                    connection = connection,
+                    onOpenDiscord = { navController.navigate("discord") },
+                    onOpenPresets = { navController.navigate("presets") },
+                    onOpenEditor = { id -> navController.navigate("editor?presetId=$id") },
+                    onApplyPreset = viewModel::applyPreset,
+                    onStop = viewModel::stopPresence,
+                    onOpenAccounts = { navController.navigate("accounts") },
+                    onNewPreset = { navController.navigate("editor") },
+                    onToggleEnabled = toggleEnabled
+                )
+            }
+
+            composable("presets") {
+                PresetsScreen(
+                    data = data,
+                    onOpenEditor = { id -> navController.navigate("editor?presetId=$id") },
+                    onApply = viewModel::applyPreset,
+                    onStop = viewModel::stopPresence,
+                    onNew = { navController.navigate("editor") }
+                )
+            }
+
+            composable("accounts") {
+                AccountsScreen(
+                    data = data,
+                    onSwitch = viewModel::switchAccount,
+                    onRemove = viewModel::removeAccount,
+                    onAdd = viewModel::addAccount
+                )
+            }
+
+            composable("settings") {
+                SettingsScreen(
+                    data = data,
+                    onTilt = viewModel::setTilt,
+                    onOpenDiscord = { navController.navigate("discord") },
+                    onOpenAccounts = { navController.navigate("accounts") }
+                )
+            }
+
+            composable("discord") {
+                DiscordScreen(
+                    data = data,
+                    connection = connection,
+                    onBack = { navController.popBackStack() },
+                    onToggleEnabled = toggleEnabled,
+                    onOpenAccounts = { navController.navigate("accounts") },
+                    onOpenPresets = { navController.navigate("presets") },
+                    onEditPreset = { id -> navController.navigate("editor?presetId=$id") },
+                    onSignOut = {
+                        data.activeAccount?.let { viewModel.removeAccount(it.id) }
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(
+                route = "editor?presetId={presetId}",
+                arguments = listOf(navArgument("presetId") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                })
+            ) { entry ->
+                val presetId = entry.arguments?.getString("presetId").orEmpty().takeIf { it.isNotBlank() }
+                PresetEditorScreen(
+                    data = data,
+                    presetId = presetId,
+                    onBack = { navController.popBackStack() },
+                    onSave = viewModel::savePreset,
+                    onDelete = viewModel::deletePreset
+                )
+            }
+        }
+
+        if (topLevel.contains(route.orEmpty())) {
+            RichXBottomBar(
+                currentRoute = route,
+                onNavigate = { target ->
+                    if (target != route) {
+                        navController.navigate(target) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+            )
+        }
+    }
+}

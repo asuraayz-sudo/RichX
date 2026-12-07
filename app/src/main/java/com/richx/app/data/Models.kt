@@ -1,0 +1,82 @@
+package com.richx.app.data
+
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+@Serializable
+data class Account(
+    val id: String = "",
+    val username: String = "",
+    val globalName: String? = null,
+    val discriminator: String? = null,
+    val avatarHash: String? = null,
+    val bannerHash: String? = null,
+    val token: String = "",
+    val addedAt: Long = System.currentTimeMillis()
+) {
+    val displayName: String
+        get() = globalName?.takeIf { it.isNotBlank() } ?: username
+
+    val handle: String
+        get() = if (discriminator.isNullOrBlank() || discriminator == "0") "@$username" else "@$username#$discriminator"
+
+    val avatarUrl: String
+        get() = if (avatarHash.isNullOrBlank()) {
+            val index = runCatching { (id.toLong() shr 22) % 6 }.getOrDefault(0L)
+            "https://cdn.discordapp.com/embed/avatars/${index}.png"
+        } else {
+            "https://cdn.discordapp.com/avatars/$id/$avatarHash.png?size=256"
+        }
+
+    val bannerUrl: String?
+        get() = bannerHash?.takeIf { it.isNotBlank() }?.let {
+            "https://cdn.discordapp.com/banners/$id/$it.png?size=640"
+        }
+}
+
+@Serializable
+data class Preset(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "",
+    val activityName: String = "RichX",
+    val details: String = "",
+    val state: String = "",
+    val largeImage: String = "",
+    val largeText: String = "",
+    val smallImage: String = "",
+    val smallText: String = "",
+    val appId: String = "",
+    val button1Label: String = "",
+    val button1Url: String = "",
+    val button2Label: String = "",
+    val button2Url: String = "",
+    val showElapsed: Boolean = true,
+    val customStatusEnabled: Boolean = false,
+    val customStatusText: String = "",
+    val customStatusEmoji: String = "",
+    val cardImageUrl: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+) {
+    val subtitle: String
+        get() = listOf(details, state).filter { it.isNotBlank() }.joinToString(" · ")
+
+    val hasCustomStatus: Boolean
+        get() = customStatusEnabled && customStatusText.isNotBlank()
+}
+
+@Serializable
+data class AppData(
+    val accounts: List<Account> = emptyList(),
+    val activeAccountId: String? = null,
+    val presets: List<Preset> = emptyList(),
+    val activePresetId: String? = null,
+    val enabled: Boolean = false,
+    val presenceStartedAt: Long? = null,
+    val tilt3d: Boolean = true
+) {
+    val activeAccount: Account?
+        get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()
+
+    val activePreset: Preset?
+        get() = presets.firstOrNull { it.id == activePresetId }
+}

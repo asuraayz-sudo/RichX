@@ -1,0 +1,178 @@
+package com.richx.app.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.richx.app.MainActivity
+import com.richx.app.R
+import com.richx.app.RichXApp
+import com.richx.app.data.AppData
+import com.richx.app.discord.DiscordManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+class PresenceService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var app: RichXApp
+    private var dataJob: Job? = null
+    private var stateJob: Job? = null
+    private var lastSignature: String? = null
+    private var snapshot: AppData = AppData()
+    private var foregroundStarted = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        app = application as RichXApp
+        createChannel()
+        goForeground(buildNotification("Iniciando…", "Conectando ao Discord"))
+        stateJob = scope.launch {
+            app.discord.state.collectLatest { state ->
+                updateNotification(state)
+            }
+        }
+        dataJob = scope.launch {
+            app.repository.data.collectLatest { data ->
+                snapshot = data
+                sync(data)
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            scope.launch { app.repository.setEnabled(false) }
+            app.discord.stop()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!foregroundStarted) goForeground(buildNotification("Conectando…", "Preparando sua presença"))
+        return START_STICKY
+    }
+
+    private fun sync(data: AppData) {
+        val account = data.accounts.firstOrNull { it.id == data.activeAccountId }
+        val preset = data.presets.firstOrNull { it.id == data.activePresetId }
+        if (!data.enabled) {
+            app.discord.stop()
+            lastSignature = null
+            stopSelf()
+            return
+        }
+        if (account == null || preset == null) {
+            app.discord.stop()
+            lastSignature = null
+            stopSelf()
+            return
+        }
+        val signature = "${account.id}:${account.token.hashCode()}:${preset.id}:${preset.hashCode()}:${data.presenceStartedAt}"
+        if (signature == lastSignature) return
+        lastSignature = signature
+        app.discord.apply(account, preset, data.presenceStartedAt ?: System.currentTimeMillis())
+    }
+
+    private fun updateNotification(state: DiscordManager.State) {
+        val preset = snapshot.activePreset
+        val account = snapshot.activeAccount
+        val (title, text) = when (state) {
+            is DiscordManager.State.Idle -> "RichX" to "Presença parada"
+            is DiscordManager.State.Connecting -> "RichX" to "Conectando ao Discord…"
+            is DiscordManager.State.Reconnecting -> "RichX" to "Reconectando ao Discord…"
+            is DiscordManager.State.Connected -> {
+                val active = preset?.name?.takeIf { it.isNotBlank() } ?: "Presença ativa"
+                "RichX • online" to "$active — ${account?.let { "@${it.username}" } ?: state.tag}"
+            }
+            is DiscordManager.State.Error -> "RichX • atenção" to state.message
+        }
+        goForeground(buildNotification(title, text))
+    }
+
+    private fun buildNotification(title: String, text: String): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, PresenceService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_richx)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(openIntent)
+            .addAction(0, "Parar", stopIntent)
+            .build()
+    }
+
+    private fun goForeground(notification: Notification) {
+        try {
+            val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+            foregroundStarted = true
+        } catch (_: Exception) {
+            stopSelf()
+        }
+    }
+
+    private fun createChannel() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "Presença RichX", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Mantém sua Rich Presence ativa no Discord"
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    override fun onDestroy() {
+        dataJob?.cancel()
+        stateJob?.cancel()
+        app.discord.stop()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_STOP = "com.richx.app.STOP"
+        private const val CHANNEL_ID = "richx_presence"
+        private const val NOTIFICATION_ID = 7001
+
+        fun start(context: Context) {
+            val intent = Intent(context, PresenceService::class.java)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+            }
+        }
+
+        fun stop(context: Context) {
+            runCatching { context.stopService(Intent(context, PresenceService::class.java)) }
+        }
+    }
+}

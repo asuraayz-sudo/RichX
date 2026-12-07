@@ -1,0 +1,173 @@
+package com.richx.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.richx.app.data.AppData
+import com.richx.app.ui.components.CircleIconButton
+import com.richx.app.ui.components.EmptyState
+import com.richx.app.ui.components.GlassCard
+import com.richx.app.ui.components.MonoLabel
+import com.richx.app.ui.components.PresetCard
+import com.richx.app.ui.components.RichTextField
+import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.theme.RichXColors
+
+@Composable
+fun PresetsScreen(
+    data: AppData,
+    onOpenEditor: (String) -> Unit,
+    onApply: (String) -> Unit,
+    onStop: () -> Unit,
+    onNew: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = data.presets.filter { preset ->
+        query.isBlank() ||
+            preset.name.contains(query, ignoreCase = true) ||
+            preset.details.contains(query, ignoreCase = true) ||
+            preset.state.contains(query, ignoreCase = true) ||
+            preset.activityName.contains(query, ignoreCase = true) ||
+            preset.customStatusText.contains(query, ignoreCase = true)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 140.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            ScreenHeader(
+                title = "Presets",
+                subtitle = "${data.presets.size} cartão(ões) de presença • ${if (data.enabled) "ativo" else "parado"}",
+                trailing = {
+                    CircleIconButton(Icons.Filled.Add, onNew)
+                }
+            )
+        }
+
+        item {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF121214))
+                    .padding(horizontal = 18.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = RichXColors.TextTertiary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    RichTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = "Pesquisar presets"
+                    )
+                }
+            }
+        }
+
+        if (data.presets.isEmpty()) {
+            item {
+                EmptyState(
+                    title = "Nenhum preset ainda",
+                    subtitle = "Monte seu cartão de presença com imagens, botões e status personalizado.",
+                    action = {
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .clickable(onClick = onNew)
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Criar preset", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        }
+                    }
+                )
+            }
+        } else if (filtered.isEmpty()) {
+            item {
+                EmptyState(
+                    title = "Nada encontrado",
+                    subtitle = "Nenhum preset combina com \"$query\".",
+                    action = null
+                )
+            }
+        } else {
+            items(filtered, key = { it.id }) { preset ->
+                PresetCard(
+                    preset = preset,
+                    isActive = data.enabled && preset.id == data.activePresetId,
+                    tiltEnabled = data.tilt3d,
+                    onOpen = { onOpenEditor(preset.id) },
+                    onToggle = {
+                        if (data.enabled && preset.id == data.activePresetId) onStop() else onApply(preset.id)
+                    }
+                )
+            }
+        }
+
+        item {
+            GlassCard(
+                Modifier.fillMaxWidth().clickable(onClick = onNew),
+                padding = PaddingValues(20.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Novo preset", color = RichXColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "Detalhes, imagens, botões e custom status",
+                            color = RichXColors.TextSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                    MonoLabel("CRIAR", color = RichXColors.TextTertiary, fontSize = 10)
+                }
+            }
+        }
+    }
+}

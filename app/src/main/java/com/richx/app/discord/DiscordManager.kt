@@ -1,0 +1,431 @@
+package com.richx.app.discord
+
+import com.richx.app.data.Account
+import com.richx.app.data.Preset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+data class DiscordSelf(
+    val id: String,
+    val username: String,
+    val globalName: String?,
+    val discriminator: String?,
+    val avatarHash: String?,
+    val bannerHash: String?
+) {
+    val tag: String
+        get() = globalName?.takeIf { it.isNotBlank() } ?: username
+}
+
+class DiscordManager {
+
+    sealed interface State {
+        data object Idle : State
+        data object Connecting : State
+        data object Reconnecting : State
+        data class Connected(val tag: String) : State
+        data class Error(val message: String) : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val _self = MutableStateFlow<DiscordSelf?>(null)
+    val self: StateFlow<DiscordSelf?> = _self.asStateFlow()
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        encodeDefaults = true
+    }
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
+        .build()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val presenceMutex = Mutex()
+
+    private var webSocket: WebSocket? = null
+    private var heartbeatJob: Job? = null
+    private var reconnectJob: Job? = null
+    private var generation = 0
+
+    private var token: String? = null
+    private var activities: List<JsonObject> = emptyList()
+    private var running = false
+    private var sequence: Int? = null
+    private var acked = true
+    private var lastPresenceSent = 0L
+    private var lastPresencePayload: String? = null
+    private var reconnectAttempts = 0
+
+    fun apply(account: Account, preset: Preset, startedAt: Long) {
+        val newToken = normalizeToken(account.token)
+        if (newToken.isBlank()) return
+        val tokenChanged = token != newToken
+        token = newToken
+        activities = buildActivities(preset, startedAt)
+        running = true
+        if (tokenChanged || webSocket == null) {
+            reconnectAttempts = 0
+            connect()
+        } else {
+            sendPresence()
+        }
+    }
+
+    fun stop() {
+        running = false
+        generation++
+        reconnectJob?.cancel()
+        reconnectJob = null
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        webSocket?.close(1000, "RichX disconnected")
+        webSocket = null
+        token = null
+        activities = emptyList()
+        sequence = null
+        lastPresencePayload = null
+        _self.value = null
+        _state.value = State.Idle
+    }
+
+    fun clearError() {
+        if (_state.value is State.Error) _state.value = State.Idle
+    }
+
+    private fun connect() {
+        val currentToken = token ?: return
+        if (!running) return
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        webSocket?.cancel()
+        webSocket = null
+        lastPresencePayload = null
+        sequence = null
+        val gen = ++generation
+        _state.value = if (reconnectAttempts == 0) State.Connecting else State.Reconnecting
+        val request = Request.Builder().url(GATEWAY_URL).build()
+        webSocket = client.newWebSocket(request, socketListener(gen, currentToken))
+    }
+
+    private fun socketListener(gen: Int, currentToken: String) = object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            if (gen != generation) return
+            _state.value = State.Connecting
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            if (gen != generation) return
+            handlePayload(text)
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            if (gen != generation) return
+            this@DiscordManager.webSocket = null
+            if (code == 4004 || code == 4013 || code == 4014) {
+                running = false
+                _state.value = State.Error("Token inválido ou não autorizado pelo Discord")
+                return
+            }
+            if (running) reconnect()
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            if (gen != generation) return
+            this@DiscordManager.webSocket = null
+            if (running) {
+                _state.value = State.Error(t.message?.takeIf { it.isNotBlank() } ?: "Conexão com o Discord perdida")
+                reconnect()
+            }
+        }
+    }
+
+    private fun handlePayload(text: String) {
+        val payload = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
+        val op = payload["op"]?.jsonPrimitive?.intOrNull ?: return
+        when (op) {
+            OP_HELLO -> {
+                val interval = payload["d"]?.jsonObject?.get("heartbeat_interval")?.jsonPrimitive?.longOrNull ?: 41250L
+                acked = true
+                startHeartbeat(interval)
+                webSocket?.send(identifyPayload(token ?: return))
+            }
+
+            OP_HEARTBEAT_ACK -> acked = true
+            OP_HEARTBEAT_REQUEST -> sendHeartbeat()
+            OP_RECONNECT -> reconnectNow()
+            OP_INVALID_SESSION -> {
+                _state.value = State.Error("Sessão inválida, reconectando…")
+                reconnectNow()
+            }
+
+            OP_DISPATCH -> {
+                payload["s"]?.jsonPrimitive?.longOrNull?.let { sequence = it.toInt() }
+                when (payload["t"]?.jsonPrimitive?.contentOrNull) {
+                    "READY" -> {
+                        reconnectAttempts = 0
+                        lastPresencePayload = null
+                        val user = payload["d"]?.jsonObject?.get("user")?.jsonObject
+                        val self = user?.let { u ->
+                            DiscordSelf(
+                                id = u["id"]?.jsonPrimitive?.contentOrNull ?: "",
+                                username = u["username"]?.jsonPrimitive?.contentOrNull ?: "",
+                                globalName = u["global_name"]?.jsonPrimitive?.contentOrNull,
+                                discriminator = u["discriminator"]?.jsonPrimitive?.contentOrNull,
+                                avatarHash = u["avatar"]?.jsonPrimitive?.contentOrNull,
+                                bannerHash = u["banner"]?.jsonPrimitive?.contentOrNull
+                            )
+                        }
+                        _self.value = self
+                        _state.value = State.Connected(self?.tag ?: "Discord")
+                        sendPresence()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun identifyPayload(currentToken: String): String {
+        val presence = buildJsonObject {
+            put("status", "online")
+            put("since", 0)
+            put("afk", false)
+            putJsonArray("activities") { activities.forEach { add(it) } }
+        }
+        val body = buildJsonObject {
+            put("token", currentToken)
+            put("capabilities", 125)
+            put("intents", 0)
+            putJsonObject("properties") {
+                put("os", "Android")
+                put("browser", "RichX")
+                put("device", "RichX")
+            }
+            put("presence", presence)
+            put("compress", false)
+        }
+        return buildJsonObject {
+            put("op", OP_IDENTIFY)
+            put("d", body)
+        }.toString()
+    }
+
+    private fun startHeartbeat(interval: Long) {
+        heartbeatJob?.cancel()
+        heartbeatJob = scope.launch {
+            while (isActive && running) {
+                delay(interval)
+                if (!acked) {
+                    _state.value = State.Error("Sem resposta do Discord")
+                    reconnectNow()
+                    return@launch
+                }
+                acked = false
+                sendHeartbeat()
+            }
+        }
+    }
+
+    private fun sendHeartbeat() {
+        val payload = buildJsonObject {
+            put("op", OP_HEARTBEAT)
+            put("d", sequence?.let { JsonPrimitive(it) } ?: JsonNull)
+        }
+        webSocket?.send(payload.toString())
+    }
+
+    private fun sendPresence() {
+        val socket = webSocket ?: return
+        val payload = buildJsonObject {
+            put("op", OP_PRESENCE_UPDATE)
+            putJsonObject("d") {
+                put("status", "online")
+                put("since", 0)
+                put("afk", false)
+                putJsonArray("activities") { activities.forEach { add(it) } }
+            }
+        }.toString()
+        if (payload == lastPresencePayload) return
+        scope.launch {
+            presenceMutex.withLock {
+                if (!running) return@withLock
+                val wait = PRESENCE_COOLDOWN_MS - (System.currentTimeMillis() - lastPresenceSent)
+                if (wait > 0) delay(wait)
+                if (!running) return@withLock
+                socket.send(payload)
+                lastPresenceSent = System.currentTimeMillis()
+                lastPresencePayload = payload
+            }
+        }
+    }
+
+    private fun reconnectNow() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        webSocket?.close(1001, "reconnecting")
+        webSocket = null
+        reconnect()
+    }
+
+    private fun reconnect() {
+        if (!running) return
+        reconnectJob?.cancel()
+        val wait = minOf(30_000L, 2_000L shl minOf(reconnectAttempts, 4))
+        reconnectAttempts++
+        _state.value = State.Reconnecting
+        reconnectJob = scope.launch {
+            delay(wait)
+            if (running && webSocket == null) connect()
+        }
+    }
+
+    private fun buildActivities(preset: Preset, startedAt: Long): List<JsonObject> {
+        val list = mutableListOf<JsonObject>()
+
+        if (preset.hasCustomStatus) {
+            list += buildJsonObject {
+                put("type", 4)
+                put("name", "Custom Status")
+                put("state", preset.customStatusText.trim())
+                val emoji = preset.customStatusEmoji.trim()
+                if (emoji.isNotEmpty()) {
+                    putJsonObject("emoji") { put("name", emoji) }
+                }
+            }
+        }
+
+        val rich = buildJsonObject {
+            put("name", preset.activityName.ifBlank { preset.name.ifBlank { "RichX" } })
+            put("type", 0)
+            preset.details.trim().takeIf { it.isNotEmpty() }?.let { put("details", it.take(128)) }
+            preset.state.trim().takeIf { it.isNotEmpty() }?.let { put("state", it.take(128)) }
+
+            if (preset.showElapsed && startedAt > 0) {
+                putJsonObject("timestamps") { put("start", startedAt) }
+            }
+
+            val hasLarge = preset.largeImage.isNotBlank()
+            val hasSmall = preset.smallImage.isNotBlank()
+            if (hasLarge || hasSmall) {
+                putJsonObject("assets") {
+                    if (hasLarge) put("large_image", preset.largeImage.trim())
+                    preset.largeText.trim().takeIf { it.isNotEmpty() }?.let { put("large_text", it.take(128)) }
+                    if (hasSmall) put("small_image", preset.smallImage.trim())
+                    preset.smallText.trim().takeIf { it.isNotEmpty() }?.let { put("small_text", it.take(128)) }
+                }
+            }
+
+            val buttons = buildJsonArray {
+                fun addButton(label: String, url: String) {
+                    if (label.isNotBlank() && url.startsWith("http")) {
+                        add(buildJsonObject {
+                            put("label", label.trim().take(32))
+                            put("url", url.trim())
+                        })
+                    }
+                }
+                addButton(preset.button1Label, preset.button1Url)
+                addButton(preset.button2Label, preset.button2Url)
+            }
+            if (buttons.isNotEmpty()) put("buttons", buttons)
+
+            val appId = preset.appId.trim()
+            if (appId.isNotEmpty() && appId.all { it.isDigit() }) put("application_id", appId)
+        }
+        list += rich
+        return list
+    }
+
+    suspend fun fetchSelf(rawToken: String): DiscordSelf = withContext(Dispatchers.IO) {
+        val tokenValue = normalizeToken(rawToken)
+        if (tokenValue.isBlank()) throw IOException("Cole um token válido")
+        val request = Request.Builder()
+            .url("https://discord.com/api/v10/users/@me")
+            .header("Authorization", tokenValue)
+            .header("User-Agent", "RichX/1.0 (Android)")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                val message = when (response.code) {
+                    401, 403 -> "Token inválido ou expirado"
+                    429 -> "Muitas tentativas. Aguarde um pouco"
+                    else -> "Discord respondeu ${response.code}"
+                }
+                throw IOException(message)
+            }
+            val body = response.body?.string().orEmpty()
+            val obj = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+                ?: throw IOException("Resposta inválida do Discord")
+            DiscordSelf(
+                id = obj["id"]?.jsonPrimitive?.contentOrNull ?: "",
+                username = obj["username"]?.jsonPrimitive?.contentOrNull ?: "",
+                globalName = obj["global_name"]?.jsonPrimitive?.contentOrNull,
+                discriminator = obj["discriminator"]?.jsonPrimitive?.contentOrNull,
+                avatarHash = obj["avatar"]?.jsonPrimitive?.contentOrNull,
+                bannerHash = obj["banner"]?.jsonPrimitive?.contentOrNull
+            )
+        }
+    }
+
+    private fun normalizeToken(raw: String): String = raw.trim()
+        .removePrefix("Bot ")
+        .removePrefix("bot ")
+        .removePrefix("Bearer ")
+        .trim()
+
+    companion object {
+        private const val GATEWAY_URL = "wss://gateway.discord.gg/?v=10&encoding=json"
+        private const val PRESENCE_COOLDOWN_MS = 4_500L
+        private const val OP_DISPATCH = 0
+        private const val OP_HEARTBEAT = 1
+        private const val OP_IDENTIFY = 2
+        private const val OP_PRESENCE_UPDATE = 3
+        private const val OP_RECONNECT = 7
+        private const val OP_INVALID_SESSION = 9
+        private const val OP_HELLO = 10
+        private const val OP_HEARTBEAT_ACK = 11
+        private const val OP_HEARTBEAT_REQUEST = 1
+    }
+}

@@ -1,0 +1,134 @@
+package com.richx.app.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.richx.app.RichXApp
+import com.richx.app.data.Account
+import com.richx.app.data.AppData
+import com.richx.app.data.Preset
+import com.richx.app.service.PresenceService
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val richX = application as RichXApp
+    private val repository = richX.repository
+    private val discord = richX.discord
+
+    val data: StateFlow<AppData> =
+        repository.data.stateIn(viewModelScope, SharingStarted.Eagerly, AppData())
+
+    val connection = discord.state
+    val self = discord.self
+
+    init {
+        viewModelScope.launch {
+            data.map { Triple(it.enabled, it.activeAccountId, it.activePresetId) }
+                .distinctUntilChanged()
+                .collect { (enabled, account, preset) ->
+                    if (enabled && account != null && preset != null) {
+                        PresenceService.start(getApplication())
+                    }
+                }
+        }
+    }
+
+    private fun startService() = PresenceService.start(getApplication())
+
+    private fun stopService() = PresenceService.stop(getApplication())
+
+    fun addAccount(rawToken: String, onDone: (Result<Account>) -> Unit) {
+        val token = rawToken.trim()
+        if (token.isBlank()) {
+            onDone(Result.failure(IllegalArgumentException("Cole o token da conta")))
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val self = discord.fetchSelf(token)
+                if (data.value.accounts.any { it.id == self.id }) {
+                    error("Essa conta já está conectada")
+                }
+                val account = Account(
+                    id = self.id,
+                    username = self.username,
+                    globalName = self.globalName,
+                    discriminator = self.discriminator,
+                    avatarHash = self.avatarHash,
+                    bannerHash = self.bannerHash,
+                    token = token
+                )
+                repository.addAccount(account)
+                account
+            }.onSuccess { onDone(Result.success(it)) }
+                .onFailure { onDone(Result.failure(it)) }
+        }
+    }
+
+    fun removeAccount(id: String) {
+        viewModelScope.launch {
+            repository.removeAccount(id)
+            if (data.value.accounts.isEmpty()) stopService()
+        }
+    }
+
+    fun switchAccount(id: String) {
+        viewModelScope.launch {
+            repository.setActiveAccount(id)
+            if (data.value.enabled) startService()
+        }
+    }
+
+    fun setEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setEnabled(enabled)
+            if (enabled) {
+                startService()
+            } else {
+                stopService()
+            }
+        }
+    }
+
+    fun stopPresence() {
+        viewModelScope.launch {
+            repository.setEnabled(false)
+            stopService()
+        }
+    }
+
+    fun applyPreset(id: String) {
+        viewModelScope.launch {
+            repository.setActivePreset(id)
+            startService()
+        }
+    }
+
+    fun savePreset(preset: Preset, activate: Boolean = false) {
+        viewModelScope.launch {
+            repository.upsertPreset(preset)
+            if (activate) {
+                repository.setActivePreset(preset.id)
+                startService()
+            }
+        }
+    }
+
+    fun deletePreset(id: String) {
+        viewModelScope.launch {
+            repository.deletePreset(id)
+            if (data.value.activePresetId == null) stopService()
+        }
+    }
+
+    fun setTilt(enabled: Boolean) {
+        viewModelScope.launch { repository.setTilt(enabled) }
+    }
+}
