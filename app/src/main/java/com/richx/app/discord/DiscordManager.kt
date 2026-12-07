@@ -491,36 +491,47 @@ class DiscordManager {
             ?: throw IOException("Código inválido ou expirado")
     }
 
-    @Volatile
-    private var cachedAppId: String? = null
+    private val appIds = ConcurrentHashMap<Int, String>()
+    private val appFailures = ConcurrentHashMap<Int, Long>()
+    private val appMutex = Mutex()
 
     private val externalAssetCache = ConcurrentHashMap<String, String>()
     private val uploadCache = ConcurrentHashMap<String, String>()
 
     suspend fun ensureApplicationId(rawToken: String): String? = withContext(Dispatchers.IO) {
-        cachedAppId?.let { return@withContext it }
         val token = normalizeToken(rawToken)
         if (token.isBlank()) return@withContext null
-        val body = buildJsonObject { put("name", "RichX") }
-        fun attempt(version: Int): String? {
-            val request = Request.Builder()
-                .url("https://discord.com/api/v$version/applications")
-                .header("Authorization", token)
-                .header("Content-Type", "application/json")
-                .header("User-Agent", USER_AGENT)
-                .header("X-Super-Properties", superProperties)
-                .post(body.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-            return runCatching {
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@use null
-                    val raw = response.body?.string().orEmpty()
-                    json.parseToJsonElement(raw).jsonObject["id"]?.jsonPrimitive?.contentOrNull
-                        ?.takeIf { it.isNotBlank() }
-                }
-            }.getOrNull()
+        val key = token.hashCode()
+        appIds[key]?.let { return@withContext it }
+        if (System.currentTimeMillis() - (appFailures[key] ?: 0L) < 10 * 60 * 1000L) {
+            return@withContext null
         }
-        (attempt(10) ?: attempt(9))?.also { cachedAppId = it }
+        appMutex.withLock {
+            appIds[key]?.let { return@withLock it }
+            val body = buildJsonObject { put("name", "RichX") }
+            fun attempt(version: Int): String? {
+                val request = Request.Builder()
+                    .url("https://discord.com/api/v$version/applications")
+                    .header("Authorization", token)
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", USER_AGENT)
+                    .header("X-Super-Properties", superProperties)
+                    .post(body.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return runCatching {
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@use null
+                        val raw = response.body?.string().orEmpty()
+                        json.parseToJsonElement(raw).jsonObject["id"]?.jsonPrimitive?.contentOrNull
+                            ?.takeIf { it.isNotBlank() }
+                    }
+                }.getOrNull()
+            }
+            val created = attempt(10) ?: attempt(9)
+            if (created != null) appIds[key] = created
+            else appFailures[key] = System.currentTimeMillis()
+            created
+        }
     }
 
     suspend fun resolvePresetAssets(

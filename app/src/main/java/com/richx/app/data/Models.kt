@@ -12,6 +12,7 @@ data class Account(
     val avatarHash: String? = null,
     val bannerHash: String? = null,
     val token: String = "",
+    val richAppId: String = "",
     val addedAt: Long = System.currentTimeMillis()
 ) {
     val displayName: String
@@ -82,8 +83,7 @@ data class AppData(
     val activePresetId: String? = null,
     val enabled: Boolean = false,
     val presenceStartedAt: Long? = null,
-    val tilt3d: Boolean = true,
-    val defaultAppId: String = ""
+    val tilt3d: Boolean = true
 ) {
     val activeAccount: Account?
         get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()

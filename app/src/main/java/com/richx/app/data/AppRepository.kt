@@ -95,5 +95,7 @@ class AppRepository(private val context: Context) {
 
     suspend fun setTilt(enabled: Boolean) = update { it.copy(tilt3d = enabled) }
 
-    suspend fun setDefaultAppId(appId: String) = update { it.copy(defaultAppId = appId) }
+    suspend fun setAccountAppId(accountId: String, appId: String) = update { data ->
+        data.copy(accounts = data.accounts.map { if (it.id == accountId) it.copy(richAppId = appId) else it })
+    }
 }

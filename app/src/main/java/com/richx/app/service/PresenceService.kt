@@ -88,14 +88,14 @@ class PresenceService : Service() {
         if (signature == lastSignature) return
         lastSignature = signature
         scope.launch {
-            var appId = preset.appId.trim().ifBlank { snapshot.defaultAppId.trim() }
+            var appId = preset.appId.trim().ifBlank { account.richAppId.trim() }
             val needsImages = preset.largeImage.isNotBlank() || preset.smallImage.isNotBlank()
             if (appId.isEmpty() && needsImages) {
                 val created = withContext(Dispatchers.IO) {
                     app.discord.ensureApplicationId(account.token)
                 }
                 if (!created.isNullOrBlank()) {
-                    app.repository.setDefaultAppId(created)
+                    app.repository.setAccountAppId(account.id, created)
                     appId = created
                 }
             }
