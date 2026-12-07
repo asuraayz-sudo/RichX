@@ -95,7 +95,7 @@ import com.richx.app.util.shortId
 @Composable
 fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = RichXColors.TextPrimary) {
     Canvas(modifier.size(size)) {
-        val s = width / 24f
+        val s = size.width / 24f
         val path = androidx.compose.ui.graphics.Path().apply {
             fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
             moveTo(10 * s, 6 * s); lineTo(14 * s, 6 * s); lineTo(14 * s, 7 * s); lineTo(16 * s, 7 * s)
