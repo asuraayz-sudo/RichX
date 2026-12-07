@@ -502,23 +502,25 @@ class DiscordManager {
         val token = normalizeToken(rawToken)
         if (token.isBlank()) return@withContext null
         val body = buildJsonObject { put("name", "RichX") }
-        val request = Request.Builder()
-            .url("https://discord.com/api/v10/applications")
-            .header("Authorization", token)
-            .header("Content-Type", "application/json")
-            .header("User-Agent", USER_AGENT)
-            .header("X-Super-Properties", superProperties)
-            .post(body.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        runCatching {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val raw = response.body?.string().orEmpty()
-                json.parseToJsonElement(raw).jsonObject["id"]?.jsonPrimitive?.contentOrNull
-                    ?.takeIf { it.isNotBlank() }
-                    ?.also { cachedAppId = it }
-            }
-        }.getOrNull()
+        fun attempt(version: Int): String? {
+            val request = Request.Builder()
+                .url("https://discord.com/api/v$version/applications")
+                .header("Authorization", token)
+                .header("Content-Type", "application/json")
+                .header("User-Agent", USER_AGENT)
+                .header("X-Super-Properties", superProperties)
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            return runCatching {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val raw = response.body?.string().orEmpty()
+                    json.parseToJsonElement(raw).jsonObject["id"]?.jsonPrimitive?.contentOrNull
+                        ?.takeIf { it.isNotBlank() }
+                }
+            }.getOrNull()
+        }
+        (attempt(10) ?: attempt(9))?.also { cachedAppId = it }
     }
 
     suspend fun resolvePresetAssets(
