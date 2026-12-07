@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val richxVersionCode = (providers.gradleProperty("versionCode").orNull ?: "1").toIntOrNull() ?: 1
+
 android {
     namespace = "com.richx.app"
     compileSdk = 35
@@ -13,12 +15,26 @@ android {
         applicationId = "com.richx.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = richxVersionCode
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        create("richx") {
+            storeFile = rootProject.file("keystore/richx.p12")
+            storeType = "PKCS12"
+            storePassword = "richx2026"
+            keyAlias = "richx"
+            keyPassword = "richx2026"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("richx")
+        }
         release {
+            signingConfig = signingConfigs.getByName("richx")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

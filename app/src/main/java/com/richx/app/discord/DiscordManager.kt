@@ -48,6 +48,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 const val DEFAULT_RICHX_APP_ID = "962990036020756480"
+const val IMGUR_CLIENT_ID = "d70305e7c3ac5c6"
 
 data class DiscordSelf(
     val id: String,
@@ -599,7 +600,9 @@ class DiscordManager {
     }
 
     private fun uploadToHost(file: File): String? {
-        return uploadMultipart(file, "https://catbox.moe/user/api.php", mapOf("reqtype" to "fileupload"))
+        return uploadToImgur(file)
+            ?: uploadTo0x0(file)
+            ?: uploadMultipart(file, "https://catbox.moe/user/api.php", mapOf("reqtype" to "fileupload"))
             ?: uploadMultipart(
                 file,
                 "https://litterbox.catbox.moe/resources/internals/api.php",
@@ -607,13 +610,61 @@ class DiscordManager {
             )
     }
 
+    private fun mimeOf(file: File): String = when (file.extension.lowercase()) {
+        "gif" -> "image/gif"
+        "webp" -> "image/webp"
+        "jpg", "jpeg" -> "image/jpeg"
+        else -> "image/png"
+    }
+
+    private fun uploadToImgur(file: File): String? {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("image", file.name, file.asRequestBody(mimeOf(file).toMediaType()))
+            .addFormDataPart("type", "file")
+            .build()
+        val request = Request.Builder()
+            .url("https://api.imgur.com/3/image")
+            .header("Authorization", "Client-ID $IMGUR_CLIENT_ID")
+            .header("User-Agent", USER_AGENT)
+            .post(body)
+            .build()
+        AppLog.d("UPLOAD", "imgur: enviando " + file.name + " (" + file.length() + " bytes)")
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                AppLog.d("UPLOAD", "imgur -> HTTP " + response.code + ": " + text.take(250))
+                if (!response.isSuccessful) return@use null
+                val data = runCatching {
+                    json.parseToJsonElement(text).jsonObject["data"]?.jsonObject
+                }.getOrNull() ?: return@use null
+                data["link"]?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("http") }
+            }
+        }.getOrNull()
+    }
+
+    private fun uploadTo0x0(file: File): String? {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("file", file.name, file.asRequestBody(mimeOf(file).toMediaType()))
+            .build()
+        val request = Request.Builder()
+            .url("https://0x0.st")
+            .header("User-Agent", "RichX/1.0 (Android)")
+            .post(body)
+            .build()
+        AppLog.d("UPLOAD", "0x0.st: enviando " + file.name)
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string()?.trim().orEmpty()
+                AppLog.d("UPLOAD", "0x0.st -> HTTP " + response.code + ": " + text.take(200))
+                if (response.isSuccessful && text.startsWith("http")) text else null
+            }
+        }.getOrNull()
+    }
+
     private fun uploadMultipart(file: File, endpoint: String, fields: Map<String, String>): String? {
-        val mime = when (file.extension.lowercase()) {
-            "gif" -> "image/gif"
-            "webp" -> "image/webp"
-            "jpg", "jpeg" -> "image/jpeg"
-            else -> "image/png"
-        }
+        val mime = mimeOf(file)
         val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
         fields.forEach { (key, value) -> builder.addFormDataPart(key, value) }
         builder.addFormDataPart("fileToUpload", file.name, file.asRequestBody(mime.toMediaType()))
