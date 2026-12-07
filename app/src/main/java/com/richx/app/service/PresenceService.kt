@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class PresenceService : Service() {
 
@@ -84,7 +85,16 @@ class PresenceService : Service() {
         val signature = "${account.id}:${account.token.hashCode()}:${preset.id}:${preset.hashCode()}:${data.presenceStartedAt}"
         if (signature == lastSignature) return
         lastSignature = signature
-        app.discord.apply(account, preset, data.presenceStartedAt ?: System.currentTimeMillis())
+        scope.launch {
+            val resolved = withContext(Dispatchers.IO) {
+                app.discord.resolvePresetAssets(preset, account.token)
+            }
+            if (resolved != preset) {
+                app.repository.upsertPreset(resolved)
+                return@launch
+            }
+            app.discord.apply(account, preset, data.presenceStartedAt ?: System.currentTimeMillis())
+        }
     }
 
     private fun updateNotification(state: DiscordManager.State) {

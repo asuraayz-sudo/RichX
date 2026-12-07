@@ -30,12 +30,19 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.io.File
 import java.io.IOException
+import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 data class DiscordSelf(
@@ -49,6 +56,12 @@ data class DiscordSelf(
     val tag: String
         get() = globalName?.takeIf { it.isNotBlank() } ?: username
 }
+
+class DiscordMfaRequired(val ticket: String, val sms: Boolean) :
+    IOException("O Discord pediu um código de verificação")
+
+class DiscordCaptchaRequired :
+    IOException("O Discord exigiu captcha. Entre pelo navegador e use a opção de token")
 
 class DiscordManager {
 
@@ -339,7 +352,7 @@ class DiscordManager {
 
         val rich = buildJsonObject {
             put("name", preset.activityName.ifBlank { preset.name.ifBlank { "RichX" } }.take(128))
-            put("type", 0)
+            put("type", preset.activityType)
             preset.details.trim().takeIf { it.isNotEmpty() }?.let { put("details", it.take(128)) }
             preset.state.trim().takeIf { it.isNotEmpty() }?.let { put("state", it.take(128)) }
 
@@ -416,8 +429,198 @@ class DiscordManager {
         .removePrefix("Bearer ")
         .trim()
 
+    suspend fun loginWithPassword(email: String, password: String): String = withContext(Dispatchers.IO) {
+        if (email.isBlank() || password.isBlank()) throw IOException("Informe e-mail e senha")
+        val obj = authPost(
+            "https://discord.com/api/v9/auth/login",
+            buildJsonObject {
+                put("login", email.trim())
+                put("password", password)
+                put("undelete", false)
+                put("captcha_key", JsonNull)
+                put("login_source", JsonNull)
+                put("gift_code_sku_id", JsonNull)
+            }
+        )
+        val token = obj["token"]?.jsonPrimitive?.contentOrNull
+        if (!token.isNullOrBlank()) return@withContext token
+        val ticket = obj["ticket"]?.jsonPrimitive?.contentOrNull
+        if (!ticket.isNullOrBlank()) {
+            val sms = obj["sms"]?.toString()?.contains("true") == true
+            throw DiscordMfaRequired(ticket, sms)
+        }
+        throw IOException("Não foi possível entrar. Confira e-mail e senha")
+    }
+
+    suspend fun loginWithTotp(ticket: String, code: String): String = withContext(Dispatchers.IO) {
+        if (code.isBlank()) throw IOException("Digite o código de verificação")
+        val obj = authPost(
+            "https://discord.com/api/v9/auth/mfa/totp",
+            buildJsonObject {
+                put("code", code.trim())
+                put("ticket", ticket)
+                put("login_source", JsonNull)
+                put("gift_code_sku_id", JsonNull)
+            }
+        )
+        obj["token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Código inválido ou expirado")
+    }
+
+    suspend fun requestSmsCode(ticket: String): Unit = withContext(Dispatchers.IO) {
+        authPost(
+            "https://discord.com/api/v9/auth/mfa/sms",
+            buildJsonObject { put("ticket", ticket) }
+        )
+        Unit
+    }
+
+    suspend fun loginWithSmsCode(ticket: String, code: String): String = withContext(Dispatchers.IO) {
+        if (code.isBlank()) throw IOException("Digite o código recebido por SMS")
+        val obj = authPost(
+            "https://discord.com/api/v9/auth/mfa/sms/verify",
+            buildJsonObject {
+                put("code", code.trim())
+                put("ticket", ticket)
+                put("login_source", JsonNull)
+                put("gift_code_sku_id", JsonNull)
+            }
+        )
+        obj["token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Código inválido ou expirado")
+    }
+
+    private val externalAssetCache = ConcurrentHashMap<String, String>()
+    private val uploadCache = ConcurrentHashMap<String, String>()
+
+    suspend fun resolvePresetAssets(preset: Preset, rawToken: String): Preset = withContext(Dispatchers.IO) {
+        val appId = preset.appId.trim()
+        if (appId.isEmpty() || appId.any { !it.isDigit() }) return@withContext preset
+        if (preset.largeImage.isBlank() && preset.smallImage.isBlank()) return@withContext preset
+        val token = normalizeToken(rawToken)
+        val large = resolveAsset(preset.largeImage.trim(), appId, token)
+        val small = resolveAsset(preset.smallImage.trim(), appId, token)
+        if (large == preset.largeImage && small == preset.smallImage) preset
+        else preset.copy(largeImage = large, smallImage = small)
+    }
+
+    private fun resolveAsset(value: String, appId: String, token: String): String {
+        if (value.isBlank() || value.startsWith("mp:")) return value
+        if (value.startsWith("http://") || value.startsWith("https://")) {
+            return resolveExternal(value, appId, token) ?: value
+        }
+        val path = value.removePrefix("file://")
+        if (File(path).exists()) {
+            val publicUrl = uploadCache[path] ?: uploadToCatbox(File(path))?.also { uploadCache[path] = it }
+            if (publicUrl != null) {
+                return resolveExternal(publicUrl, appId, token) ?: publicUrl
+            }
+        }
+        return value
+    }
+
+    private fun resolveExternal(url: String, appId: String, token: String): String? {
+        externalAssetCache[url]?.let { return it }
+        if (token.isBlank()) return null
+        val body = buildJsonObject {
+            putJsonArray("urls") { add(url) }
+        }
+        val request = Request.Builder()
+            .url("https://discord.com/api/v9/applications/$appId/external-assets")
+            .header("Authorization", token)
+            .header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val raw = response.body?.string().orEmpty()
+                val array = json.parseToJsonElement(raw).jsonArray
+                val path = array.firstOrNull()?.jsonObject
+                    ?.get("external_asset_path")?.jsonPrimitive?.contentOrNull
+                if (path.isNullOrBlank()) null else {
+                    val mp = if (path.startsWith("mp:")) path else "mp:$path"
+                    externalAssetCache[url] = mp
+                    mp
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun uploadToCatbox(file: File): String? {
+        val mime = when (file.extension.lowercase()) {
+            "gif" -> "image/gif"
+            "webp" -> "image/webp"
+            "jpg", "jpeg" -> "image/jpeg"
+            else -> "image/png"
+        }
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("reqtype", "fileupload")
+            .addFormDataPart("fileToUpload", file.name, file.asRequestBody(mime.toMediaType()))
+            .build()
+        val request = Request.Builder()
+            .url("https://catbox.moe/user/api.php")
+            .header("User-Agent", USER_AGENT)
+            .post(body)
+            .build()
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string()?.trim().orEmpty()
+                if (response.isSuccessful && text.startsWith("http")) text else null
+            }
+        }.getOrNull()
+    }
+
+    private fun authPost(url: String, body: JsonObject): JsonObject {
+        val request = Request.Builder()
+            .url(url)
+            .header("Content-Type", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .header("X-Super-Properties", superProperties)
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val obj = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                ?: JsonObject(emptyMap())
+            if (response.isSuccessful) return obj
+            val captcha = obj["captcha_key"]
+            if (captcha != null && captcha !is JsonNull) throw DiscordCaptchaRequired()
+            if (response.code == 429) throw IOException("Muitas tentativas. Aguarde um pouco")
+            val message = obj["message"]?.jsonPrimitive?.contentOrNull
+            throw IOException(
+                when {
+                    response.code == 401 -> "E-mail ou senha incorretos"
+                    message != null -> message
+                    else -> "Discord respondeu ${response.code}"
+                }
+            )
+        }
+    }
+
+    private val superProperties: String by lazy {
+        val props = buildJsonObject {
+            put("os", "Android")
+            put("browser", "Discord Android")
+            put("device", "")
+            put("system_locale", "pt-BR")
+            put("client_version", "1.0.0")
+            put("release_channel", "stable")
+            put("client_build_number", 0)
+            put("browser_user_agent", USER_AGENT)
+            put("browser_version", "")
+            put("os_version", "")
+            put("referrer", "")
+            put("referring_domain", "")
+        }
+        Base64.getEncoder().encodeToString(props.toString().toByteArray(Charsets.UTF_8))
+    }
+
     companion object {
         private const val GATEWAY_URL = "wss://gateway.discord.gg/?v=10&encoding=json"
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
         private const val PRESENCE_COOLDOWN_MS = 4_500L
         private const val OP_DISPATCH = 0
         private const val OP_HEARTBEAT = 1

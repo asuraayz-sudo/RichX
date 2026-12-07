@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -44,6 +46,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
+import com.richx.app.discord.DiscordMfaRequired
 import com.richx.app.ui.components.EmptyState
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
@@ -63,7 +67,10 @@ fun AccountsScreen(
     data: AppData,
     onSwitch: (String) -> Unit,
     onRemove: (String) -> Unit,
-    onAdd: (String, (Result<Account>) -> Unit) -> Unit
+    onAdd: (String, (Result<Account>) -> Unit) -> Unit,
+    onAddWithPassword: (String, String, (Result<Account>) -> Unit) -> Unit,
+    onVerifyMfa: (String, String, Boolean, (Result<Account>) -> Unit) -> Unit,
+    onRequestSms: (String, (Result<Unit>) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -71,51 +78,190 @@ fun AccountsScreen(
     var showHelp by remember { mutableStateOf(false) }
     var toRemove by remember { mutableStateOf<Account?>(null) }
     var token by remember { mutableStateOf("") }
+    var authMode by remember { mutableStateOf(0) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var mfaTicket by remember { mutableStateOf<String?>(null) }
+    var mfaSms by remember { mutableStateOf(false) }
+    var smsSent by remember { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    fun reset() {
+        token = ""
+        email = ""
+        password = ""
+        code = ""
+        mfaTicket = null
+        mfaSms = false
+        smsSent = false
+        error = null
+        loading = false
+        authMode = 0
+    }
+
+    fun finish(result: Result<Account>) {
+        loading = false
+        result.onSuccess {
+            showAdd = false
+            reset()
+            Toast.makeText(context, "Conta @${it.username} conectada", Toast.LENGTH_SHORT).show()
+        }.onFailure { failure ->
+            if (failure is DiscordMfaRequired) {
+                mfaTicket = failure.ticket
+                mfaSms = failure.sms
+                error = null
+                if (failure.sms) {
+                    onRequestSms(failure.ticket) { sms ->
+                        smsSent = sms.isSuccess
+                    }
+                }
+            } else {
+                error = failure.message ?: "Não foi possível conectar"
+            }
+        }
+    }
+
     if (showAdd) {
         AlertDialog(
-            onDismissRequest = { if (!loading) showAdd = false },
+            onDismissRequest = { if (!loading) { showAdd = false; reset() } },
             containerColor = RichXColors.SurfaceElevated,
             title = { Text("Conectar conta do Discord", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) },
             text = {
-                Column {
-                    Text(
-                        "Cole o token da sua conta. Ele fica salvo apenas neste dispositivo.",
-                        color = RichXColors.TextSecondary,
-                        fontSize = 13.sp
-                    )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF161618))
+                            .padding(4.dp)
+                    ) {
+                        listOf("Token", "E-mail e senha").forEachIndexed { index, label ->
+                            val selected = authMode == index
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) Color(0xFF2C2C2E) else Color.Transparent)
+                                    .clickable(enabled = !loading) {
+                                        authMode = index
+                                        error = null
+                                        mfaTicket = null
+                                    }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (selected) Color.White else RichXColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(14.dp))
-                    RichTextField(
-                        value = token,
-                        onValueChange = { token = it; error = null },
-                        placeholder = "Token do Discord",
-                        visualTransformation = PasswordVisualTransformation()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+
+                    if (mfaTicket == null && authMode == 0) {
                         Text(
-                            "Colar da área de transferência",
-                            color = RichXColors.TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .clickable {
-                                    clipboard.getText()?.text?.let { token = it.trim(); error = null }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            "Como obter?",
+                            "Cole o token da sua conta. Ele fica salvo apenas neste dispositivo.",
                             color = RichXColors.TextSecondary,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clickable { showHelp = true }
+                            fontSize = 13.sp
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        RichTextField(
+                            value = token,
+                            onValueChange = { token = it; error = null },
+                            placeholder = "Token do Discord",
+                            visualTransformation = PasswordVisualTransformation()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Colar da área de transferência",
+                                color = RichXColors.TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .clickable {
+                                        clipboard.getText()?.text?.let { token = it.trim(); error = null }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "Como obter?",
+                                color = RichXColors.TextSecondary,
+                                fontSize = 12.sp,
+                                modifier = Modifier.clickable { showHelp = true }
+                            )
+                        }
+                    } else if (mfaTicket == null) {
+                        Text(
+                            "Entre com seu e-mail e senha do Discord. Sua senha não é armazenada, apenas o token resultante.",
+                            color = RichXColors.TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        RichTextField(
+                            value = email,
+                            onValueChange = { email = it; error = null },
+                            placeholder = "E-mail ou telefone",
+                            keyboardType = KeyboardType.Email
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        RichTextField(
+                            value = password,
+                            onValueChange = { password = it; error = null },
+                            placeholder = "Senha",
+                            keyboardType = KeyboardType.Password,
+                            visualTransformation = PasswordVisualTransformation()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Se o Discord pedir captcha, entre pelo navegador e use a aba Token.",
+                            color = RichXColors.TextTertiary,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                    } else {
+                        Text(
+                            if (mfaSms) "Digite o código enviado por SMS para concluir o login."
+                            else "Digite o código de 6 dígitos do seu app autenticador.",
+                            color = RichXColors.TextSecondary,
+                            fontSize = 13.sp
+                        )
+                        if (mfaSms) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (smsSent) "Código enviado. Reenviar por SMS"
+                                else "Enviar código por SMS",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.clickable(enabled = !loading) {
+                                    onRequestSms(mfaTicket.orEmpty()) { sms ->
+                                        smsSent = sms.isSuccess
+                                        if (sms.isFailure) {
+                                            error = sms.exceptionOrNull()?.message ?: "Falha ao enviar SMS"
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        RichTextField(
+                            value = code,
+                            onValueChange = { code = it; error = null },
+                            placeholder = "Código de verificação",
+                            keyboardType = KeyboardType.Number
                         )
                     }
+
                     if (error != null) {
                         Spacer(Modifier.height(10.dp))
                         Text(error ?: "", color = RichXColors.Red, fontSize = 12.sp)
@@ -123,20 +269,22 @@ fun AccountsScreen(
                 }
             },
             confirmButton = {
+                val enabled = when {
+                    loading -> false
+                    mfaTicket != null -> code.isNotBlank()
+                    authMode == 0 -> token.isNotBlank()
+                    else -> email.isNotBlank() && password.isNotBlank()
+                }
                 TextButton(
-                    enabled = !loading && token.isNotBlank(),
+                    enabled = enabled,
                     onClick = {
                         loading = true
                         error = null
-                        onAdd(token) { result ->
-                            loading = false
-                            result.onSuccess {
-                                showAdd = false
-                                token = ""
-                                Toast.makeText(context, "Conta @${it.username} conectada", Toast.LENGTH_SHORT).show()
-                            }.onFailure {
-                                error = it.message ?: "Não foi possível conectar"
-                            }
+                        val ticket = mfaTicket
+                        when {
+                            ticket != null -> onVerifyMfa(ticket, code, mfaSms) { finish(it) }
+                            authMode == 0 -> onAdd(token) { finish(it) }
+                            else -> onAddWithPassword(email, password) { finish(it) }
                         }
                     }
                 ) {
@@ -147,12 +295,25 @@ fun AccountsScreen(
                             color = Color.White
                         )
                     } else {
-                        Text("Conectar", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when {
+                                mfaTicket != null -> "Verificar"
+                                authMode == 0 -> "Conectar"
+                                else -> "Entrar"
+                            },
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { if (!loading) showAdd = false }) {
+                TextButton(onClick = {
+                    if (!loading) {
+                        showAdd = false
+                        reset()
+                    }
+                }) {
                     Text("Cancelar", color = RichXColors.TextSecondary)
                 }
             }

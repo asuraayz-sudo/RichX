@@ -25,12 +25,14 @@ data class Account(
             val index = runCatching { (id.toLong() shr 22) % 6 }.getOrDefault(0L)
             "https://cdn.discordapp.com/embed/avatars/${index}.png"
         } else {
-            "https://cdn.discordapp.com/avatars/$id/$avatarHash.png?size=256"
+            val ext = if (avatarHash.startsWith("a_")) "gif" else "png"
+            "https://cdn.discordapp.com/avatars/$id/$avatarHash.$ext?size=256"
         }
 
     val bannerUrl: String?
         get() = bannerHash?.takeIf { it.isNotBlank() }?.let {
-            "https://cdn.discordapp.com/banners/$id/$it.png?size=640"
+            val ext = if (it.startsWith("a_")) "gif" else "png"
+            "https://cdn.discordapp.com/banners/$id/$it.$ext?size=640"
         }
 }
 
@@ -39,6 +41,7 @@ data class Preset(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "",
     val activityName: String = "RichX",
+    val activityType: Int = 0,
     val details: String = "",
     val state: String = "",
     val largeImage: String = "",

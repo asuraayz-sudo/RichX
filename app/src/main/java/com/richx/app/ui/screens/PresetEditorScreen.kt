@@ -1,6 +1,9 @@
 package com.richx.app.ui.screens
 
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,6 +55,9 @@ import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
+import coil.compose.AsyncImage
+import java.io.File
+import java.util.UUID
 
 @Composable
 fun PresetEditorScreen(
@@ -63,7 +71,41 @@ fun PresetEditorScreen(
     val key = existing?.id ?: "new"
     var draft by remember(key) { mutableStateOf(existing ?: Preset()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var pickTarget by remember { mutableStateOf("") }
     val context = LocalContext.current
+
+    fun importImage(uri: Uri, target: String) {
+        runCatching {
+            val mime = context.contentResolver.getType(uri)
+            val ext = when {
+                mime == "image/gif" -> "gif"
+                mime == "image/webp" -> "webp"
+                mime == "image/png" -> "png"
+                else -> "jpg"
+            }
+            val dir = File(context.filesDir, "media").apply { mkdirs() }
+            val file = File(dir, "${UUID.randomUUID()}.$ext")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("Não foi possível ler a imagem")
+            draft = when (target) {
+                "card" -> draft.copy(cardImageUrl = Uri.fromFile(file).toString())
+                "large" -> draft.copy(largeImage = Uri.fromFile(file).toString())
+                else -> draft.copy(smallImage = Uri.fromFile(file).toString())
+            }
+        }.onFailure {
+            Toast.makeText(context, it.message ?: "Falha ao importar imagem", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && pickTarget.isNotBlank()) importImage(uri, pickTarget)
+    }
+
+    fun pick(target: String) {
+        pickTarget = target
+        imagePicker.launch("image/*")
+    }
 
     fun validate(): Boolean {
         if (draft.name.isBlank()) {
@@ -121,13 +163,37 @@ fun PresetEditorScreen(
             FieldGroup("Identidade") {
                 RichTextField(draft.name, { draft = draft.copy(name = it) }, "Nome do preset")
                 Spacer(Modifier.height(10.dp))
-                RichTextField(draft.activityName, { draft = draft.copy(activityName = it) }, "Atividade exibida (ex: Jogando RichX)")
-                Spacer(Modifier.height(10.dp))
+                RichTextField(draft.activityName, { draft = draft.copy(activityName = it) }, "Nome da atividade (ex: RichX)")
+                Spacer(Modifier.height(12.dp))
+                MonoLabel("TIPO DE ATIVIDADE", color = RichXColors.TextTertiary, fontSize = 10)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "Jogando", 2 to "Ouvindo").forEach { (type, label) ->
+                        ActivityTypeChip(label, draft.activityType == type) {
+                            draft = draft.copy(activityType = type)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(3 to "Assistindo", 5 to "Competindo").forEach { (type, label) ->
+                        ActivityTypeChip(label, draft.activityType == type) {
+                            draft = draft.copy(activityType = type)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
                 RichTextField(
                     draft.cardImageUrl,
                     { draft = draft.copy(cardImageUrl = it) },
                     "URL da imagem do card (opcional)",
                     keyboardType = KeyboardType.Uri
+                )
+                Spacer(Modifier.height(8.dp))
+                ImagePickerRow(
+                    value = draft.cardImageUrl,
+                    onPick = { pick("card") },
+                    onClear = { draft = draft.copy(cardImageUrl = "") }
                 )
             }
         }
@@ -150,18 +216,30 @@ fun PresetEditorScreen(
 
         item {
             FieldGroup("Imagens no Discord") {
-                RichTextField(draft.appId, { draft = draft.copy(appId = it) }, "Application ID (opcional)", keyboardType = KeyboardType.Number)
+                RichTextField(draft.appId, { draft = draft.copy(appId = it) }, "Application ID (obrigatório para imagens)", keyboardType = KeyboardType.Number)
+                Spacer(Modifier.height(12.dp))
+                RichTextField(draft.largeImage, { draft = draft.copy(largeImage = it) }, "Imagem grande — chave, URL ou arquivo")
+                Spacer(Modifier.height(8.dp))
+                ImagePickerRow(
+                    value = draft.largeImage,
+                    onPick = { pick("large") },
+                    onClear = { draft = draft.copy(largeImage = "") }
+                )
                 Spacer(Modifier.height(10.dp))
-                RichTextField(draft.largeImage, { draft = draft.copy(largeImage = it) }, "Large image key")
+                RichTextField(draft.largeText, { draft = draft.copy(largeText = it) }, "Texto da imagem grande")
+                Spacer(Modifier.height(12.dp))
+                RichTextField(draft.smallImage, { draft = draft.copy(smallImage = it) }, "Imagem pequena — chave, URL ou arquivo")
+                Spacer(Modifier.height(8.dp))
+                ImagePickerRow(
+                    value = draft.smallImage,
+                    onPick = { pick("small") },
+                    onClear = { draft = draft.copy(smallImage = "") }
+                )
                 Spacer(Modifier.height(10.dp))
-                RichTextField(draft.largeText, { draft = draft.copy(largeText = it) }, "Large image text")
-                Spacer(Modifier.height(10.dp))
-                RichTextField(draft.smallImage, { draft = draft.copy(smallImage = it) }, "Small image key")
-                Spacer(Modifier.height(10.dp))
-                RichTextField(draft.smallText, { draft = draft.copy(smallText = it) }, "Small image text")
+                RichTextField(draft.smallText, { draft = draft.copy(smallText = it) }, "Texto da imagem pequena")
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "As imagens usam as assets do Application ID informado. Sem Application ID, o Rich Presence mostra apenas textos, botões e tempo.",
+                    "Imagens e GIFs escolhidos do aparelho são enviados uma vez ao catbox.moe para virar uma URL pública e aparecer no RPC. Para isso, informe um Application ID válido (pode ser de qualquer app visível). Chaves de asset continuam funcionando sem upload.",
                     color = RichXColors.TextTertiary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -243,6 +321,61 @@ fun PresetEditorScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 MonoLabel("RICHX • CARTÃO DE PRESENÇA", color = RichXColors.TextTertiary, fontSize = 9)
             }
+        }
+    }
+}
+
+@Composable
+private fun ActivityTypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) Color.White else Color(0xFF232326))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.Black else RichXColors.TextSecondary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun ImagePickerRow(value: String, onPick: () -> Unit, onClear: () -> Unit) {
+    val hasMedia = value.startsWith("http") || value.startsWith("/") || value.startsWith("file:")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (hasMedia) {
+            AsyncImage(
+                model = value,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF232326))
+            )
+            Spacer(Modifier.width(10.dp))
+        }
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White)
+                .clickable(onClick = onPick)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text("Escolher imagem/GIF", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (value.isNotBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Remover",
+                color = RichXColors.TextTertiary,
+                fontSize = 12.sp,
+                modifier = Modifier.clickable(onClick = onClear).padding(horizontal = 6.dp, vertical = 8.dp)
+            )
         }
     }
 }

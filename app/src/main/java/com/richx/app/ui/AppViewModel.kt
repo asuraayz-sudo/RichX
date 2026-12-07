@@ -44,6 +44,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun stopService() = PresenceService.stop(getApplication())
 
+    private suspend fun persistAccount(token: String): Account {
+        val self = discord.fetchSelf(token)
+        if (data.value.accounts.any { it.id == self.id }) {
+            error("Essa conta já está conectada")
+        }
+        val account = Account(
+            id = self.id,
+            username = self.username,
+            globalName = self.globalName,
+            discriminator = self.discriminator,
+            avatarHash = self.avatarHash,
+            bannerHash = self.bannerHash,
+            token = token
+        )
+        repository.addAccount(account)
+        return account
+    }
+
     fun addAccount(rawToken: String, onDone: (Result<Account>) -> Unit) {
         val token = rawToken.trim()
         if (token.isBlank()) {
@@ -51,23 +69,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
+            runCatching { persistAccount(token) }
+                .onSuccess { onDone(Result.success(it)) }
+                .onFailure { onDone(Result.failure(it)) }
+        }
+    }
+
+    fun addAccountWithPassword(email: String, password: String, onDone: (Result<Account>) -> Unit) {
+        viewModelScope.launch {
+            runCatching { persistAccount(discord.loginWithPassword(email, password)) }
+                .onSuccess { onDone(Result.success(it)) }
+                .onFailure { onDone(Result.failure(it)) }
+        }
+    }
+
+    fun verifyMfa(ticket: String, code: String, sms: Boolean, onDone: (Result<Account>) -> Unit) {
+        viewModelScope.launch {
             runCatching {
-                val self = discord.fetchSelf(token)
-                if (data.value.accounts.any { it.id == self.id }) {
-                    error("Essa conta já está conectada")
-                }
-                val account = Account(
-                    id = self.id,
-                    username = self.username,
-                    globalName = self.globalName,
-                    discriminator = self.discriminator,
-                    avatarHash = self.avatarHash,
-                    bannerHash = self.bannerHash,
-                    token = token
-                )
-                repository.addAccount(account)
-                account
+                val token = if (sms) discord.loginWithSmsCode(ticket, code) else discord.loginWithTotp(ticket, code)
+                persistAccount(token)
             }.onSuccess { onDone(Result.success(it)) }
+                .onFailure { onDone(Result.failure(it)) }
+        }
+    }
+
+    fun requestSmsCode(ticket: String, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            runCatching { discord.requestSmsCode(ticket) }
+                .onSuccess { onDone(Result.success(Unit)) }
                 .onFailure { onDone(Result.failure(it)) }
         }
     }

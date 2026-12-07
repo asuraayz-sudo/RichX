@@ -93,7 +93,10 @@ fun RichXRoot() {
                     data = data,
                     onSwitch = viewModel::switchAccount,
                     onRemove = viewModel::removeAccount,
-                    onAdd = viewModel::addAccount
+                    onAdd = viewModel::addAccount,
+                    onAddWithPassword = viewModel::addAccountWithPassword,
+                    onVerifyMfa = viewModel::verifyMfa,
+                    onRequestSms = viewModel::requestSmsCode
                 )
             }
 
