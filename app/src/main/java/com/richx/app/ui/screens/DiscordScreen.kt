@@ -250,7 +250,7 @@ fun DiscordScreen(
                                 Spacer(Modifier.height(14.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     ArtTile(
-                                        url = preset.cardImageUrl,
+                                        url = preset.artwork,
                                         size = 76.dp,
                                         seed = preset.id,
                                         shape = RoundedCornerShape(16.dp)

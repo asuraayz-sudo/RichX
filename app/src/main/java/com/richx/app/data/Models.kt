@@ -60,6 +60,13 @@ data class Preset(
     val cardImageUrl: String = "",
     val createdAt: Long = System.currentTimeMillis()
 ) {
+    val artwork: String
+        get() = when {
+            largeImage.startsWith("mp:") -> "https://media.discordapp.net/" + largeImage.removePrefix("mp:")
+            largeImage.isNotBlank() -> largeImage
+            else -> cardImageUrl
+        }
+
     val subtitle: String
         get() = listOf(details, state).filter { it.isNotBlank() }.joinToString(" · ")
 

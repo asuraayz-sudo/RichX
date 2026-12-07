@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.widget.Toast
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -16,6 +17,7 @@ import com.richx.app.MainActivity
 import com.richx.app.R
 import com.richx.app.RichXApp
 import com.richx.app.data.AppData
+import com.richx.app.data.Preset
 import com.richx.app.discord.DiscordManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,12 +91,41 @@ class PresenceService : Service() {
             val resolved = withContext(Dispatchers.IO) {
                 app.discord.resolvePresetAssets(preset, account.token)
             }
-            if (resolved != preset) {
-                app.repository.upsertPreset(resolved)
-                return@launch
-            }
-            app.discord.apply(account, preset, data.presenceStartedAt ?: System.currentTimeMillis())
+            if (!snapshot.enabled) return@launch
+            app.discord.apply(account, resolved, data.presenceStartedAt ?: System.currentTimeMillis())
+            warnIfImagesFailed(preset, resolved)
         }
+    }
+
+    private var lastImageWarning: String? = null
+
+    private fun warnIfImagesFailed(original: Preset, resolved: Preset) {
+        val appId = original.appId.trim()
+        val appIdValid = appId.isNotEmpty() && appId.all { it.isDigit() }
+        val pairs = listOf(
+            original.largeImage to resolved.largeImage,
+            original.smallImage to resolved.smallImage
+        )
+        for ((source, result) in pairs) {
+            if (source.isBlank()) continue
+            val local = source.startsWith("file:") || source.startsWith("/")
+            val remote = source.startsWith("http")
+            if (!local && !remote) continue
+            if (result.startsWith("mp:")) continue
+            val message = when {
+                !appIdValid ->
+                    "Informe um Application ID no preset para a imagem/GIF aparecer no Discord."
+                local ->
+                    "Não foi possível enviar a imagem/GIF ao Discord. Verifique a internet e reaplicar o preset."
+                else -> continue
+            }
+            if (message != lastImageWarning) {
+                lastImageWarning = message
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        lastImageWarning = null
     }
 
     private fun updateNotification(state: DiscordManager.State) {

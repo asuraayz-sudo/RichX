@@ -510,9 +510,12 @@ class DiscordManager {
         if (value.startsWith("http://") || value.startsWith("https://")) {
             return resolveExternal(value, appId, token) ?: value
         }
-        val path = value.removePrefix("file://")
-        if (File(path).exists()) {
-            val publicUrl = uploadCache[path] ?: uploadToCatbox(File(path))?.also { uploadCache[path] = it }
+        val path = runCatching { java.net.URI(value).path }.getOrNull()
+            ?: value.removePrefix("file://")
+        val file = File(path)
+        if (file.exists() && file.length() > 0) {
+            val publicUrl = uploadCache[path]
+                ?: uploadToHost(file)?.also { uploadCache[path] = it }
             if (publicUrl != null) {
                 return resolveExternal(publicUrl, appId, token) ?: publicUrl
             }
@@ -527,43 +530,73 @@ class DiscordManager {
             putJsonArray("urls") { add(url) }
         }
         val request = Request.Builder()
+            .url("https://discord.com/api/v10/applications/$appId/external-assets")
+            .header("Authorization", token)
+            .header("Content-Type", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use resolveExternalV9(url, appId, token)
+                val raw = response.body?.string().orEmpty()
+                parseExternalPath(raw, url)
+            }
+        }.getOrNull()
+    }
+
+    private fun resolveExternalV9(url: String, appId: String, token: String): String? {
+        val body = buildJsonObject {
+            putJsonArray("urls") { add(url) }
+        }
+        val request = Request.Builder()
             .url("https://discord.com/api/v9/applications/$appId/external-assets")
             .header("Authorization", token)
             .header("Content-Type", "application/json")
+            .header("User-Agent", USER_AGENT)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         return runCatching {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                val raw = response.body?.string().orEmpty()
-                val array = json.parseToJsonElement(raw).jsonArray
-                val path = array.firstOrNull()?.jsonObject
-                    ?.get("external_asset_path")?.jsonPrimitive?.contentOrNull
-                if (path.isNullOrBlank()) null else {
-                    val mp = if (path.startsWith("mp:")) path else "mp:$path"
-                    externalAssetCache[url] = mp
-                    mp
-                }
+                parseExternalPath(response.body?.string().orEmpty(), url)
             }
         }.getOrNull()
     }
 
-    private fun uploadToCatbox(file: File): String? {
+    private fun parseExternalPath(raw: String, url: String): String? {
+        val array = json.parseToJsonElement(raw).jsonArray
+        val path = array.firstOrNull()?.jsonObject
+            ?.get("external_asset_path")?.jsonPrimitive?.contentOrNull
+        if (path.isNullOrBlank()) return null
+        val mp = if (path.startsWith("mp:")) path else "mp:$path"
+        externalAssetCache[url] = mp
+        return mp
+    }
+
+    private fun uploadToHost(file: File): String? {
+        return uploadMultipart(file, "https://catbox.moe/user/api.php", mapOf("reqtype" to "fileupload"))
+            ?: uploadMultipart(
+                file,
+                "https://litterbox.catbox.moe/resources/internals/api.php",
+                mapOf("reqtype" to "fileupload", "time" to "72h")
+            )
+    }
+
+    private fun uploadMultipart(file: File, endpoint: String, fields: Map<String, String>): String? {
         val mime = when (file.extension.lowercase()) {
             "gif" -> "image/gif"
             "webp" -> "image/webp"
             "jpg", "jpeg" -> "image/jpeg"
             else -> "image/png"
         }
-        val body = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart("reqtype", "fileupload")
-            .addFormDataPart("fileToUpload", file.name, file.asRequestBody(mime.toMediaType()))
-            .build()
+        val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
+        fields.forEach { (key, value) -> builder.addFormDataPart(key, value) }
+        builder.addFormDataPart("fileToUpload", file.name, file.asRequestBody(mime.toMediaType()))
         val request = Request.Builder()
-            .url("https://catbox.moe/user/api.php")
+            .url(endpoint)
             .header("User-Agent", USER_AGENT)
-            .post(body)
+            .post(builder.build())
             .build()
         return runCatching {
             client.newCall(request).execute().use { response ->

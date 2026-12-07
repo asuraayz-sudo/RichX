@@ -183,19 +183,6 @@ fun PresetEditorScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                RichTextField(
-                    draft.cardImageUrl,
-                    { draft = draft.copy(cardImageUrl = it) },
-                    "URL da imagem do card (opcional)",
-                    keyboardType = KeyboardType.Uri
-                )
-                Spacer(Modifier.height(8.dp))
-                ImagePickerRow(
-                    value = draft.cardImageUrl,
-                    onPick = { pick("card") },
-                    onClear = { draft = draft.copy(cardImageUrl = "") }
-                )
             }
         }
 
@@ -219,7 +206,7 @@ fun PresetEditorScreen(
             FieldGroup("Imagens no Discord") {
                 RichTextField(draft.appId, { draft = draft.copy(appId = it) }, "Application ID (obrigatório para imagens)", keyboardType = KeyboardType.Number)
                 Spacer(Modifier.height(12.dp))
-                RichTextField(draft.largeImage, { draft = draft.copy(largeImage = it) }, "Imagem grande — chave, URL ou arquivo")
+                RichTextField(draft.largeImage, { draft = draft.copy(largeImage = it) }, "Imagem do preset/RPC — chave, URL ou arquivo")
                 Spacer(Modifier.height(8.dp))
                 ImagePickerRow(
                     value = draft.largeImage,
@@ -240,7 +227,7 @@ fun PresetEditorScreen(
                 RichTextField(draft.smallText, { draft = draft.copy(smallText = it) }, "Texto da imagem pequena")
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Imagens e GIFs escolhidos do aparelho são enviados uma vez ao catbox.moe para virar uma URL pública e aparecer no RPC. Para isso, informe um Application ID válido (pode ser de qualquer app visível). Chaves de asset continuam funcionando sem upload.",
+                    "A imagem grande é a arte do preset nos cards e no Discord. Imagens e GIFs escolhidos do aparelho são enviados uma vez ao catbox.moe para virar URL pública no RPC. Informe um Application ID válido (pode ser de qualquer app visível). Chaves de asset continuam funcionando sem upload.",
                     color = RichXColors.TextTertiary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp

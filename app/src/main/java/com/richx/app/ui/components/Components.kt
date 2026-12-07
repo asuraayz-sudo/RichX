@@ -661,7 +661,7 @@ fun PresetCard(
             Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ArtTile(
-                    url = preset.cardImageUrl,
+                    url = preset.artwork,
                     size = 138.dp,
                     seed = preset.id
                 )
@@ -781,7 +781,7 @@ fun NowPlayingPill(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ArtTile(
-            url = preset.cardImageUrl,
+            url = preset.artwork,
             size = 50.dp,
             seed = preset.id,
             shape = RoundedCornerShape(16.dp)
