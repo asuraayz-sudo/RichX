@@ -105,9 +105,10 @@ fun SettingsScreen(
                         Modifier.size(40.dp).clip(CircleShape).background(RichXColors.SurfaceElevated),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (data.activeAccount != null) {
+                        val account = data.activeAccount
+                        if (account != null) {
                             AsyncImage(
-                                model = data.activeAccount.avatarUrl,
+                                model = account.avatarUrl,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.matchParentSize()
