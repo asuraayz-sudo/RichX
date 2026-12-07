@@ -28,8 +28,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-
-const val DEFAULT_RICHX_APP_ID = "962990036020756480"
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -47,6 +45,8 @@ import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+
+const val DEFAULT_RICHX_APP_ID = "962990036020756480"
 
 data class DiscordSelf(
     val id: String,
