@@ -1,13 +1,17 @@
 package com.richx.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -17,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.richx.app.ui.components.NowPlayingPill
 import com.richx.app.ui.components.RichXBottomBar
 import com.richx.app.ui.screens.AccountsScreen
 import com.richx.app.ui.screens.DiscordScreen
@@ -93,7 +98,8 @@ fun RichXRoot() {
                     data = data,
                     onTilt = viewModel::setTilt,
                     onOpenDiscord = { navController.navigate("discord") },
-                    onOpenAccounts = { navController.navigate("accounts") }
+                    onOpenAccounts = { navController.navigate("accounts") },
+                    onOpenPresets = { navController.navigate("presets") }
                 )
             }
 
@@ -131,20 +137,38 @@ fun RichXRoot() {
             }
         }
 
-        if (topLevel.contains(route.orEmpty())) {
-            RichXBottomBar(
-                currentRoute = route,
-                onNavigate = { target ->
-                    if (target != route) {
-                        navController.navigate(target) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+        val showChrome = topLevel.contains(route.orEmpty()) || route == "discord"
+        if (showChrome) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                data.activePreset?.let { preset ->
+                    NowPlayingPill(
+                        preset = preset,
+                        active = data.enabled,
+                        onClick = { navController.navigate("editor?presetId=${preset.id}") },
+                        onToggle = {
+                            if (data.enabled) viewModel.stopPresence() else viewModel.applyPreset(preset.id)
+                        }
+                    )
+                }
+                RichXBottomBar(
+                    currentRoute = route,
+                    onNavigate = { target ->
+                        if (target != route) {
+                            navController.navigate(target) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-            )
+                )
+            }
         }
     }
 }

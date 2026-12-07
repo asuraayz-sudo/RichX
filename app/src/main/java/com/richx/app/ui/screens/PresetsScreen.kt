@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.richx.app.data.AppData
-import com.richx.app.ui.components.CircleIconButton
 import com.richx.app.ui.components.EmptyState
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
@@ -66,15 +65,27 @@ fun PresetsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             ScreenHeader(
                 title = "Presets",
-                subtitle = "${data.presets.size} cartão(ões) de presença • ${if (data.enabled) "ativo" else "parado"}",
+                subtitle = "${data.presets.size} cartões • ${if (data.enabled) "presença ativa" else "presença parada"}",
                 trailing = {
-                    CircleIconButton(Icons.Filled.Add, onNew)
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable(onClick = onNew)
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Novo", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             )
         }
@@ -84,8 +95,8 @@ fun PresetsScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF121214))
-                    .padding(horizontal = 18.dp, vertical = 3.dp),
+                    .background(Color(0xFF1A1A1C))
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Filled.Search, contentDescription = null, tint = RichXColors.TextTertiary, modifier = Modifier.size(18.dp))
@@ -100,8 +111,8 @@ fun PresetsScreen(
             }
         }
 
-        if (data.presets.isEmpty()) {
-            item {
+        when {
+            data.presets.isEmpty() -> item {
                 EmptyState(
                     title = "Nenhum preset ainda",
                     subtitle = "Monte seu cartão de presença com imagens, botões e status personalizado.",
@@ -114,23 +125,20 @@ fun PresetsScreen(
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Criar preset", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Novo preset", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                 )
             }
-        } else if (filtered.isEmpty()) {
-            item {
+
+            filtered.isEmpty() -> item {
                 EmptyState(
                     title = "Nada encontrado",
-                    subtitle = "Nenhum preset combina com \"$query\".",
-                    action = null
+                    subtitle = "Nenhum preset combina com \"$query\"."
                 )
             }
-        } else {
-            items(filtered, key = { it.id }) { preset ->
+
+            else -> items(filtered, key = { it.id }) { preset ->
                 PresetCard(
                     preset = preset,
                     isActive = data.enabled && preset.id == data.activePresetId,
@@ -146,11 +154,13 @@ fun PresetsScreen(
         item {
             GlassCard(
                 Modifier.fillMaxWidth().clickable(onClick = onNew),
-                padding = PaddingValues(20.dp)
+                color = Color(0xFF1A1A1C),
+                shape = RoundedCornerShape(24.dp),
+                padding = PaddingValues(18.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+                        Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -158,7 +168,7 @@ fun PresetsScreen(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Novo preset", color = RichXColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(3.dp))
                         Text(
                             "Detalhes, imagens, botões e custom status",
                             color = RichXColors.TextSecondary,

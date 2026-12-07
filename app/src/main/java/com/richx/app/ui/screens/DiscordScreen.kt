@@ -1,5 +1,6 @@
 package com.richx.app.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -37,7 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -48,11 +48,11 @@ import coil.compose.AsyncImage
 import com.richx.app.data.AppData
 import com.richx.app.discord.DiscordManager
 import com.richx.app.ui.components.ArtTile
+import com.richx.app.ui.components.DiscordBadge
 import com.richx.app.ui.components.GlassCard
-import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSwitch
+import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.components.ScreenHeader
-import com.richx.app.ui.components.StatusPill
 import com.richx.app.ui.theme.RichXColors
 
 @Composable
@@ -97,8 +97,8 @@ fun DiscordScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
             ScreenHeader(
@@ -109,9 +109,14 @@ fun DiscordScreen(
         }
 
         item {
-            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
+            GlassCard(
+                Modifier.fillMaxWidth(),
+                color = Color(0xFF1E1E20),
+                shape = RoundedCornerShape(24.dp),
+                padding = PaddingValues(18.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    DiscordGlyph(size = 46.dp)
+                    DiscordBadge(size = 46.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -140,51 +145,54 @@ fun DiscordScreen(
         }
 
         item {
-            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(30.dp)) {
-                Box(Modifier.fillMaxWidth().height(132.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xFF1B1B1D))
+                    .border(1.dp, RichXColors.Stroke, RoundedCornerShape(28.dp))
+            ) {
+                Box(Modifier.fillMaxWidth().height(188.dp)) {
                     val banner = account?.bannerUrl
                     if (banner != null) {
                         AsyncImage(
                             model = banner,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize().alpha(0.85f)
+                            modifier = Modifier.matchParentSize()
                         )
                     } else {
-                        Box(
-                            Modifier.matchParentSize().background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFFF5C178),
-                                        Color(0xFFE8A45E),
-                                        Color(0xFF8E5B3C),
-                                        Color(0xFF181310)
-                                    )
-                                )
+                        Box(Modifier.matchParentSize().background(Color(0xFF232326))) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val spacing = 24.dp.toPx()
+                                var y = 12.dp.toPx()
+                                while (y < size.height) {
+                                    var x = 12.dp.toPx()
+                                    while (x < size.width) {
+                                        drawCircle(Color.White.copy(alpha = 0.06f), 1.dp.toPx(), Offset(x, y))
+                                        x += spacing
+                                    }
+                                    y += spacing
+                                }
+                            }
+                            RichXLogo(
+                                size = 150.dp,
+                                color = Color.White.copy(alpha = 0.10f),
+                                modifier = Modifier.align(Alignment.Center)
                             )
-                        )
-                        Box(
-                            Modifier
-                                .padding(start = 46.dp, top = 26.dp)
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFFFF0C0).copy(alpha = 0.9f))
-                        )
+                        }
                     }
-                    Box(
-                        Modifier.matchParentSize().background(
-                            Brush.verticalGradient(listOf(Color(0x11000000), Color(0xCC101012)))
-                        )
-                    )
                     Box(
                         Modifier
                             .align(Alignment.BottomStart)
-                            .padding(start = 22.dp)
-                            .offset(y = 44.dp)
-                            .size(94.dp)
+                            .padding(start = 24.dp)
+                            .offset(y = 58.dp)
+                            .size(116.dp)
                             .clip(CircleShape)
-                            .background(RichXColors.SurfaceElevated)
-                            .border(3.dp, Color(0xFF1B1B1E), CircleShape)
+                            .background(Color(0xFF1B1B1D))
+                            .padding(4.dp)
+                            .clip(CircleShape)
+                            .background(RichXColors.SurfaceSoft)
                     ) {
                         if (account != null) {
                             AsyncImage(
@@ -203,79 +211,77 @@ fun DiscordScreen(
                         }
                     }
                 }
-                Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 52.dp, bottom = 22.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                account?.displayName ?: "Nenhuma conta",
-                                color = RichXColors.TextPrimary,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.5).sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                account?.handle ?: "conecte uma conta do Discord",
-                                color = RichXColors.TextSecondary,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (connection is DiscordManager.State.Connected) {
-                            StatusPill("online", RichXColors.Green)
-                        } else if (data.enabled) {
-                            StatusPill("conectando", RichXColors.Orange)
-                        } else {
-                            StatusPill("offline", RichXColors.TextTertiary)
-                        }
-                    }
-                    Spacer(Modifier.height(18.dp))
+
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 66.dp, bottom = 24.dp)) {
+                    Text(
+                        account?.displayName ?: "Nenhuma conta",
+                        color = RichXColors.TextPrimary,
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.8).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        account?.handle ?: "conecte uma conta do Discord",
+                        color = RichXColors.TextSecondary,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(onClick = onOpenAccounts)
+                    )
+                    Spacer(Modifier.height(20.dp))
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Color(0xFF1D1D21))
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF242427))
                             .padding(16.dp)
                     ) {
                         if (preset != null) {
                             Column {
-                                MonoLabel("PRESENÇA RICHX")
-                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    "Rich Presence",
+                                    color = RichXColors.TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(Modifier.height(14.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     ArtTile(
                                         url = preset.cardImageUrl,
-                                        size = 64.dp,
+                                        size = 76.dp,
                                         seed = preset.id,
                                         shape = RoundedCornerShape(16.dp)
                                     )
-                                    Spacer(Modifier.width(14.dp))
+                                    Spacer(Modifier.width(16.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             preset.activityName.ifBlank { preset.name },
                                             color = RichXColors.TextPrimary,
-                                            fontSize = 17.sp,
+                                            fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold,
+                                            letterSpacing = (-0.4).sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(Modifier.height(3.dp))
+                                        Spacer(Modifier.height(4.dp))
                                         Text(
                                             preset.subtitle.ifBlank { preset.name },
                                             color = RichXColors.TextSecondary,
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Box(
                                         Modifier
+                                            .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .clickable { onEditPreset(preset.id) }
-                                            .padding(10.dp)
+                                            .background(Color.White.copy(alpha = 0.07f))
+                                            .clickable { onEditPreset(preset.id) },
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             Icons.Filled.Edit,
@@ -286,13 +292,13 @@ fun DiscordScreen(
                                     }
                                 }
                                 if (preset.hasCustomStatus) {
-                                    Spacer(Modifier.height(12.dp))
+                                    Spacer(Modifier.height(14.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(7.dp).clip(CircleShape).background(RichXColors.Blue))
-                                        Spacer(Modifier.width(7.dp))
+                                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.6f)))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(
                                             "${preset.customStatusEmoji} ${preset.customStatusText}".trim(),
-                                            color = RichXColors.Blue.copy(alpha = 0.9f),
+                                            color = RichXColors.TextSecondary,
                                             fontSize = 13.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -302,12 +308,17 @@ fun DiscordScreen(
                             }
                         } else {
                             Column {
-                                MonoLabel("PRESENÇA RICHX")
-                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "Rich Presence",
+                                    color = RichXColors.TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(Modifier.height(10.dp))
                                 Text(
                                     "Nenhum preset ativo",
                                     color = RichXColors.TextPrimary,
-                                    fontSize = 16.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(Modifier.height(4.dp))
@@ -316,7 +327,7 @@ fun DiscordScreen(
                                     color = RichXColors.TextSecondary,
                                     fontSize = 13.sp
                                 )
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(16.dp))
                                 Box(
                                     Modifier
                                         .clip(CircleShape)
@@ -334,48 +345,14 @@ fun DiscordScreen(
         }
 
         item {
-            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onOpenAccounts).padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Gerenciar contas", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(
-                            "${data.accounts.size} conta(s) conectada(s) • alternar é instantâneo",
-                            color = RichXColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.Stroke))
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onOpenPresets).padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Trocar preset", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text("Aplique outra presença sem desconectar", color = RichXColors.TextSecondary, fontSize = 12.sp)
-                    }
-                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
-                }
-            }
-        }
-
-        item {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF101012))
-                    .border(1.dp, RichXColors.Stroke, RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xFF1A1A1C))
+                    .border(1.dp, RichXColors.Stroke, RoundedCornerShape(24.dp))
                     .clickable(enabled = account != null) { confirmSignOut = true }
-                    .padding(vertical = 18.dp),
+                    .padding(vertical = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -383,6 +360,16 @@ fun DiscordScreen(
                     color = if (account != null) RichXColors.TextPrimary else RichXColors.TextTertiary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Text(
+                    "conectado via gateway • nenhum servidor intermediário",
+                    color = RichXColors.TextTertiary,
+                    fontSize = 11.sp
                 )
             }
         }

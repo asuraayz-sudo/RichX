@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,8 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -47,14 +51,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.richx.app.data.AppData
+import com.richx.app.ui.components.ArtIllustration
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.InfoRow
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSwitch
+import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.components.ScreenHeader
-import com.richx.app.ui.components.SectionHeader
-import com.richx.app.ui.components.StatusPill
 import com.richx.app.ui.theme.RichXColors
 
 @Composable
@@ -62,10 +66,12 @@ fun SettingsScreen(
     data: AppData,
     onTilt: (Boolean) -> Unit,
     onOpenDiscord: () -> Unit,
-    onOpenAccounts: () -> Unit
+    onOpenAccounts: () -> Unit,
+    onOpenPresets: () -> Unit
 ) {
     val context = LocalContext.current
     var showAbout by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
 
     if (showAbout) {
         AlertDialog(
@@ -93,19 +99,19 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             ScreenHeader(
                 title = "Configurações",
-                subtitle = "Seu RichX, do seu jeito",
+                subtitle = null,
                 trailing = {
+                    val account = data.activeAccount
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(RichXColors.SurfaceElevated),
+                        Modifier.size(42.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
                         contentAlignment = Alignment.Center
                     ) {
-                        val account = data.activeAccount
                         if (account != null) {
                             AsyncImage(
                                 model = account.avatarUrl,
@@ -122,53 +128,99 @@ fun SettingsScreen(
         }
 
         item {
-            SectionHeader("Recomendado para você")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF1A1A1C))
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = RichXColors.TextTertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    RichTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = "Pesquisar configurações"
+                    )
+                }
+            }
         }
 
         item {
-            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            Spacer(Modifier.height(2.dp))
+            GlassCard(
+                Modifier.fillMaxWidth(),
+                color = Color(0xFF1C1C1E),
+                shape = RoundedCornerShape(28.dp),
+                padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                Text(
+                    "Recomendado para você",
+                    color = RichXColors.TextSecondary,
+                    fontSize = 15.sp
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF202024)),
+                        Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
                         contentAlignment = Alignment.Center
                     ) {
-                        RichXLogo(size = 22.dp, color = Color.White)
+                        Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Inclinação 3D nos cartões", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "O cartão responde de leve ao inclinar o celular",
+                            "Inclinação 3D nos cards",
+                            color = RichXColors.TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "Configurações › Aparência",
                             color = RichXColors.TextSecondary,
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                     }
                     RichSwitch(data.tilt3d, onTilt)
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.Stroke))
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().padding(start = 62.dp).height(1.dp).background(RichXColors.Stroke))
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF202024)),
+                        Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Presença em segundo plano", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "Serviço em primeiro plano mantém a conexão estável",
+                            "Presença em segundo plano",
+                            color = RichXColors.TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "Configurações › Conexão",
                             color = RichXColors.TextSecondary,
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                     }
-                    StatusPill(if (data.enabled) "ativo" else "parado", if (data.enabled) RichXColors.Green else RichXColors.TextTertiary)
+                    MonoLabel(
+                        if (data.enabled) "ATIVO" else "PARADO",
+                        color = if (data.enabled) Color.White else RichXColors.TextTertiary,
+                        fontSize = 10
+                    )
                 }
             }
         }
@@ -177,85 +229,159 @@ fun SettingsScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
+                    .height(152.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF221D3F), Color(0xFF4A3AB8), Color(0xFF131018))
-                        )
-                    )
+                    .background(Color(0xFF1C1C1E))
                     .border(1.dp, RichXColors.Stroke, RoundedCornerShape(28.dp))
-                    .padding(20.dp)
+                    .clickable(onClick = onOpenPresets)
             ) {
-                Column(Modifier.align(Alignment.CenterStart)) {
-                    MonoLabel("CARTÕES DE PRESENÇA", color = Color.White.copy(alpha = 0.55f))
-                    Spacer(Modifier.height(8.dp))
+                ArtIllustration(
+                    size = 168.dp,
+                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 70.dp)
+                        .width(100.dp)
+                        .fillMaxHeight()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Transparent, Color(0xFF1C1C1E))
+                            )
+                        )
+                )
+                Column(Modifier.align(Alignment.CenterStart).padding(start = 150.dp, end = 20.dp)) {
                     Text(
-                        "${data.presets.size} presets prontos",
-                        color = Color.White,
-                        fontSize = 22.sp,
+                        "Preset Studio",
+                        color = RichXColors.TextPrimary,
+                        fontSize = 25.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp
+                        letterSpacing = (-0.7).sp
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (data.enabled) "Uma presença está ativa agora" else "Nenhuma presença ativa",
-                        color = Color.White.copy(alpha = 0.65f),
+                        "${data.presets.size} cartões criados",
+                        color = RichXColors.TextSecondary,
                         fontSize = 13.sp
                     )
-                }
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    RichXLogo(size = 32.dp, color = Color.White)
                 }
             }
         }
 
         item {
-            SectionHeader("Sistema")
+            Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.Stroke))
         }
 
-        item {
-            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
-                InfoRow(
-                    icon = Icons.Filled.PlayArrow,
-                    title = "Discord",
-                    subtitle = "Presença, conexão e conta ativa",
-                    onClick = onOpenDiscord
-                )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.Stroke))
-                InfoRow(
-                    icon = Icons.Filled.Person,
-                    title = "Contas",
-                    subtitle = "${data.accounts.size} conta(s) conectada(s)",
-                    onClick = onOpenAccounts
-                )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.Stroke))
-                InfoRow(
-                    icon = Icons.Filled.Info,
-                    title = "Sobre o RichX",
-                    subtitle = "Versão 1.0.0",
-                    onClick = { showAbout = true }
-                )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.Stroke))
-                InfoRow(
-                    icon = Icons.Filled.Share,
-                    title = "Repositório no GitHub",
-                    subtitle = "asuraayz-sudo/RichX",
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/asuraayz-sudo/RichX"))
-                            )
+        val rowFilter: (String) -> Boolean = { title -> query.isBlank() || title.contains(query, ignoreCase = true) }
+
+        if (rowFilter("Aparência")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF1C1C1E),
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.Settings,
+                        title = "Aparência",
+                        subtitle = "Inclinação 3D e cartões",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         }
-                    }
-                )
+                    )
+                }
+            }
+        }
+
+        if (rowFilter("Discord")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF1C1C1E),
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.PlayArrow,
+                        title = "Discord",
+                        subtitle = "Presença, conexão e conta ativa",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = onOpenDiscord
+                    )
+                }
+            }
+        }
+
+        if (rowFilter("Contas")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF1C1C1E),
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.Person,
+                        title = "Contas",
+                        subtitle = "${data.accounts.size} conta(s) conectada(s)",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = onOpenAccounts
+                    )
+                }
+            }
+        }
+
+        if (rowFilter("Sobre") || rowFilter("RichX")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF1C1C1E),
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.Info,
+                        title = "Sobre o RichX",
+                        subtitle = "Versão 1.0.0",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = { showAbout = true }
+                    )
+                }
+            }
+        }
+
+        if (rowFilter("GitHub") || rowFilter("Repositório")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF1C1C1E),
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.Share,
+                        title = "Repositório no GitHub",
+                        subtitle = "asuraayz-sudo/RichX",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/asuraayz-sudo/RichX"))
+                                )
+                            }
+                        }
+                    )
+                }
             }
         }
 

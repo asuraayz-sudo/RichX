@@ -213,7 +213,7 @@ fun PresetEditorScreen(
                         .fillMaxWidth()
                         .height(54.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF17171A))
+                        .background(Color(0xFF232326))
                         .clickable {
                             if (validate()) {
                                 onSave(draft, true)
@@ -252,7 +252,12 @@ private fun FieldGroup(title: String, content: @Composable () -> Unit) {
     Column {
         SectionHeader(title)
         Spacer(Modifier.height(10.dp))
-        GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            color = Color(0xFF1C1C1E),
+            shape = RoundedCornerShape(24.dp),
+            padding = PaddingValues(16.dp)
+        ) {
             content()
         }
     }

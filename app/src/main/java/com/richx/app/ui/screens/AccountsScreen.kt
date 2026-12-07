@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -34,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,15 +51,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
-import com.richx.app.ui.components.CircleIconButton
 import com.richx.app.ui.components.EmptyState
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.components.ScreenHeader
-import com.richx.app.ui.components.StatusPill
 import com.richx.app.ui.theme.RichXColors
-import kotlinx.coroutines.launch
 
 @Composable
 fun AccountsScreen(
@@ -70,7 +67,6 @@ fun AccountsScreen(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
     var showAdd by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var toRemove by remember { mutableStateOf<Account?>(null) }
@@ -101,12 +97,16 @@ fun AccountsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "Colar da área de transferência",
-                            color = RichXColors.Blue,
+                            color = RichXColors.TextPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.clickable {
-                                clipboard.getText()?.text?.let { token = it.trim(); error = null }
-                            }
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .clickable {
+                                    clipboard.getText()?.text?.let { token = it.trim(); error = null }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -211,14 +211,28 @@ fun AccountsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             ScreenHeader(
                 title = "Contas",
                 subtitle = "Várias contas conectadas, uma presença por vez",
-                trailing = { CircleIconButton(Icons.Filled.Add, { showAdd = true }) }
+                trailing = {
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable { showAdd = true }
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Conta", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
             )
         }
 
@@ -226,7 +240,7 @@ fun AccountsScreen(
             item {
                 EmptyState(
                     title = "Nenhuma conta conectada",
-                    subtitle = "Adicione o token de uma conta do Discord para começar a aplicar presenças.",
+                    subtitle = "Adicione o token da sua conta para começar a usar o Rich Presence.",
                     action = {
                         Row(
                             Modifier
@@ -236,9 +250,7 @@ fun AccountsScreen(
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Conectar conta", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Adicionar conta", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                 )
@@ -247,9 +259,10 @@ fun AccountsScreen(
             items(data.accounts, key = { it.id }) { account ->
                 val active = account.id == data.activeAccountId
                 GlassCard(
-                    Modifier.fillMaxWidth().clickable { if (!active) onSwitch(account.id) },
-                    padding = PaddingValues(16.dp),
-                    shape = RoundedCornerShape(24.dp)
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF1C1C1E),
+                    shape = RoundedCornerShape(26.dp),
+                    padding = PaddingValues(18.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -257,7 +270,7 @@ fun AccountsScreen(
                                 .size(54.dp)
                                 .clip(CircleShape)
                                 .background(RichXColors.SurfaceSoft)
-                                .border(1.dp, if (active) RichXColors.Green.copy(alpha = 0.5f) else RichXColors.Stroke, CircleShape)
+                                .border(1.dp, if (active) Color.White.copy(alpha = 0.65f) else RichXColors.Stroke, CircleShape)
                         ) {
                             AsyncImage(
                                 model = account.avatarUrl,
@@ -286,18 +299,28 @@ fun AccountsScreen(
                             )
                         }
                         if (active) {
-                            StatusPill("em uso", RichXColors.Green)
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(5.dp).clip(CircleShape).background(Color.White))
+                                Spacer(Modifier.width(6.dp))
+                                MonoLabel("EM USO", color = Color.White, fontSize = 9)
+                            }
                         } else {
                             Text(
                                 "Usar",
-                                color = RichXColors.Blue,
+                                color = Color.Black,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(RichXColors.Blue.copy(alpha = 0.12f))
+                                    .background(Color.White)
                                     .clickable { onSwitch(account.id) }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
                         Spacer(Modifier.width(10.dp))
@@ -314,9 +337,37 @@ fun AccountsScreen(
             }
         }
 
+        if (data.accounts.isNotEmpty()) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth().clickable { showAdd = true },
+                    color = Color(0xFF1A1A1C),
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(18.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Adicionar outra conta", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(2.dp))
+                            Text("Troque de conta sem sair do app", color = RichXColors.TextSecondary, fontSize = 13.sp)
+                        }
+                        MonoLabel("ADICIONAR", color = RichXColors.TextTertiary, fontSize = 9)
+                    }
+                }
+            }
+        }
+
         item {
             GlassCard(
                 Modifier.fillMaxWidth().clickable { showHelp = true },
+                color = Color(0xFF1A1A1C),
                 padding = PaddingValues(18.dp),
                 shape = RoundedCornerShape(24.dp)
             ) {
@@ -337,12 +388,21 @@ fun AccountsScreen(
         }
 
         item {
-            Text(
-                "Ao alternar de conta, o RichX reconecta o gateway e aplica o mesmo preset na conta escolhida. Nenhum token sai do aparelho.",
-                color = RichXColors.TextTertiary,
-                fontSize = 11.sp,
-                lineHeight = 16.sp
-            )
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
+                Icon(
+                    Icons.Filled.Person,
+                    contentDescription = null,
+                    tint = RichXColors.TextTertiary,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Ao alternar de conta, o RichX reconecta o gateway. Nenhum token sai do aparelho.",
+                    color = RichXColors.TextTertiary,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+            }
         }
     }
 }
