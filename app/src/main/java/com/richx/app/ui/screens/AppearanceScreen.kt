@@ -64,13 +64,13 @@ fun AppearanceScreen(
             ThemeOption(
                 title = "Escuro",
                 dark = true,
-                selected = !data.lightTheme,
+                selected = !RichXColors.isLight,
                 modifier = Modifier.weight(1f)
             ) { onTheme(false) }
             ThemeOption(
                 title = "Claro",
                 dark = false,
-                selected = data.lightTheme,
+                selected = RichXColors.isLight,
                 modifier = Modifier.weight(1f)
             ) { onTheme(true) }
         }
