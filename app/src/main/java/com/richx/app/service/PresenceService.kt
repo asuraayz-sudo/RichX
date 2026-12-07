@@ -18,6 +18,7 @@ import com.richx.app.R
 import com.richx.app.RichXApp
 import com.richx.app.data.AppData
 import com.richx.app.data.Preset
+import com.richx.app.discord.DEFAULT_RICHX_APP_ID
 import com.richx.app.discord.DiscordManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,18 +89,9 @@ class PresenceService : Service() {
         if (signature == lastSignature) return
         lastSignature = signature
         scope.launch {
-            var appId = preset.appId.trim().ifBlank { account.richAppId.trim() }
-            val needsImages = preset.largeImage.isNotBlank() || preset.smallImage.isNotBlank()
-            if (appId.isEmpty() && needsImages) {
-                val created = withContext(Dispatchers.IO) {
-                    app.discord.ensureApplicationId(account.token)
-                }
-                if (!created.isNullOrBlank()) {
-                    app.repository.setAccountAppId(account.id, created)
-                    appId = created
-                }
-            }
-            val effective = if (appId.isNotBlank()) preset.copy(appId = appId) else preset
+            val appId = preset.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                ?: DEFAULT_RICHX_APP_ID
+            val effective = preset.copy(appId = appId)
             val resolved = withContext(Dispatchers.IO) {
                 app.discord.resolvePresetAssets(effective, account.token, appId)
             }
@@ -112,8 +104,6 @@ class PresenceService : Service() {
     private var lastImageWarning: String? = null
 
     private fun warnIfImagesFailed(original: Preset, resolved: Preset) {
-        val appId = original.appId.trim()
-        val appIdValid = appId.isNotEmpty() && appId.all { it.isDigit() }
         val pairs = listOf(
             original.largeImage to resolved.largeImage,
             original.smallImage to resolved.smallImage
@@ -124,12 +114,10 @@ class PresenceService : Service() {
             val remote = source.startsWith("http")
             if (!local && !remote) continue
             if (result.startsWith("mp:")) continue
-            val message = when {
-                !appIdValid ->
-                    "Não foi possível criar o Application ID automaticamente. Informe um no editor do preset."
-                local ->
-                    "Não foi possível enviar a imagem/GIF ao Discord. Verifique a internet e reaplicar o preset."
-                else -> continue
+            val message = if (local) {
+                "Não foi possível enviar a imagem/GIF ao Discord. Verifique a internet e reaplique o preset."
+            } else {
+                "O Discord não aceitou a imagem. Tente outro link ou outro arquivo."
             }
             if (message != lastImageWarning) {
                 lastImageWarning = message

@@ -12,7 +12,6 @@ data class Account(
     val avatarHash: String? = null,
     val bannerHash: String? = null,
     val token: String = "",
-    val richAppId: String = "",
     val addedAt: Long = System.currentTimeMillis()
 ) {
     val displayName: String

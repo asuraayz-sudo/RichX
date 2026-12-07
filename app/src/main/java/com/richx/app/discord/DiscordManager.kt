@@ -28,6 +28,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+
+const val DEFAULT_RICHX_APP_ID = "962990036020756480"
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -386,8 +388,9 @@ class DiscordManager {
             }
             if (buttons.isNotEmpty()) put("buttons", buttons)
 
-            val appId = preset.appId.trim()
-            if (appId.isNotEmpty() && appId.all { it.isDigit() }) put("application_id", appId)
+            val appId = preset.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                ?: DEFAULT_RICHX_APP_ID
+            put("application_id", appId)
         }
         list += rich
         return list
@@ -491,55 +494,16 @@ class DiscordManager {
             ?: throw IOException("Código inválido ou expirado")
     }
 
-    private val appIds = ConcurrentHashMap<Int, String>()
-    private val appFailures = ConcurrentHashMap<Int, Long>()
-    private val appMutex = Mutex()
-
     private val externalAssetCache = ConcurrentHashMap<String, String>()
     private val uploadCache = ConcurrentHashMap<String, String>()
-
-    suspend fun ensureApplicationId(rawToken: String): String? = withContext(Dispatchers.IO) {
-        val token = normalizeToken(rawToken)
-        if (token.isBlank()) return@withContext null
-        val key = token.hashCode()
-        appIds[key]?.let { return@withContext it }
-        if (System.currentTimeMillis() - (appFailures[key] ?: 0L) < 10 * 60 * 1000L) {
-            return@withContext null
-        }
-        appMutex.withLock {
-            appIds[key]?.let { return@withLock it }
-            val body = buildJsonObject { put("name", "RichX") }
-            fun attempt(version: Int): String? {
-                val request = Request.Builder()
-                    .url("https://discord.com/api/v$version/applications")
-                    .header("Authorization", token)
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", USER_AGENT)
-                    .header("X-Super-Properties", superProperties)
-                    .post(body.toString().toRequestBody("application/json".toMediaType()))
-                    .build()
-                return runCatching {
-                    client.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) return@use null
-                        val raw = response.body?.string().orEmpty()
-                        json.parseToJsonElement(raw).jsonObject["id"]?.jsonPrimitive?.contentOrNull
-                            ?.takeIf { it.isNotBlank() }
-                    }
-                }.getOrNull()
-            }
-            val created = attempt(10) ?: attempt(9)
-            if (created != null) appIds[key] = created
-            else appFailures[key] = System.currentTimeMillis()
-            created
-        }
-    }
 
     suspend fun resolvePresetAssets(
         preset: Preset,
         rawToken: String,
-        fallbackAppId: String = ""
+        fallbackAppId: String = DEFAULT_RICHX_APP_ID
     ): Preset = withContext(Dispatchers.IO) {
-        val appId = preset.appId.trim().ifBlank { fallbackAppId.trim() }
+        val appId = preset.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            ?: fallbackAppId.trim().ifBlank { DEFAULT_RICHX_APP_ID }
         if (appId.isEmpty() || appId.any { !it.isDigit() }) return@withContext preset
         if (preset.largeImage.isBlank() && preset.smallImage.isBlank()) return@withContext preset
         val token = normalizeToken(rawToken)

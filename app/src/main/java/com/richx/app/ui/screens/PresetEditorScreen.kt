@@ -204,7 +204,7 @@ fun PresetEditorScreen(
 
         item {
             FieldGroup("Imagens no Discord") {
-                RichTextField(draft.appId, { draft = draft.copy(appId = it) }, "Application ID (opcional — criamos um automaticamente)", keyboardType = KeyboardType.Number)
+                RichTextField(draft.appId, { draft = draft.copy(appId = it) }, "Application ID (opcional — app padrão do RichX)", keyboardType = KeyboardType.Number)
                 Spacer(Modifier.height(12.dp))
                 RichTextField(draft.largeImage, { draft = draft.copy(largeImage = it) }, "Imagem do preset/RPC — chave, URL ou arquivo")
                 Spacer(Modifier.height(8.dp))
@@ -227,7 +227,7 @@ fun PresetEditorScreen(
                 RichTextField(draft.smallText, { draft = draft.copy(smallText = it) }, "Texto da imagem pequena")
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "A imagem grande é a arte do preset nos cards e no Discord. Imagens e GIFs escolhidos do aparelho são enviados uma vez ao catbox.moe para virar URL pública no RPC. Se deixar o Application ID vazio, o RichX cria um aplicativo próprio automaticamente na sua conta. Chaves de asset também funcionam.",
+                    "A imagem grande é a arte do preset nos cards e no Discord. Imagens e GIFs escolhidos do aparelho são enviados uma vez ao catbox.moe para virar URL pública no RPC. Se deixar vazio, o RichX usa o Application ID padrão. Chaves de asset também funcionam.",
                     color = RichXColors.TextTertiary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
