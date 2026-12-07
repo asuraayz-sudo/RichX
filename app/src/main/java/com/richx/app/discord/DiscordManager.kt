@@ -491,11 +491,42 @@ class DiscordManager {
             ?: throw IOException("Código inválido ou expirado")
     }
 
+    @Volatile
+    private var cachedAppId: String? = null
+
     private val externalAssetCache = ConcurrentHashMap<String, String>()
     private val uploadCache = ConcurrentHashMap<String, String>()
 
-    suspend fun resolvePresetAssets(preset: Preset, rawToken: String): Preset = withContext(Dispatchers.IO) {
-        val appId = preset.appId.trim()
+    suspend fun ensureApplicationId(rawToken: String): String? = withContext(Dispatchers.IO) {
+        cachedAppId?.let { return@withContext it }
+        val token = normalizeToken(rawToken)
+        if (token.isBlank()) return@withContext null
+        val body = buildJsonObject { put("name", "RichX") }
+        val request = Request.Builder()
+            .url("https://discord.com/api/v10/applications")
+            .header("Authorization", token)
+            .header("Content-Type", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .header("X-Super-Properties", superProperties)
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val raw = response.body?.string().orEmpty()
+                json.parseToJsonElement(raw).jsonObject["id"]?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.isNotBlank() }
+                    ?.also { cachedAppId = it }
+            }
+        }.getOrNull()
+    }
+
+    suspend fun resolvePresetAssets(
+        preset: Preset,
+        rawToken: String,
+        fallbackAppId: String = ""
+    ): Preset = withContext(Dispatchers.IO) {
+        val appId = preset.appId.trim().ifBlank { fallbackAppId.trim() }
         if (appId.isEmpty() || appId.any { !it.isDigit() }) return@withContext preset
         if (preset.largeImage.isBlank() && preset.smallImage.isBlank()) return@withContext preset
         val token = normalizeToken(rawToken)

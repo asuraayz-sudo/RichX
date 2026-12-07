@@ -82,7 +82,8 @@ data class AppData(
     val activePresetId: String? = null,
     val enabled: Boolean = false,
     val presenceStartedAt: Long? = null,
-    val tilt3d: Boolean = true
+    val tilt3d: Boolean = true,
+    val defaultAppId: String = ""
 ) {
     val activeAccount: Account?
         get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()

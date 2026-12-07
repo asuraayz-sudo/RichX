@@ -88,12 +88,24 @@ class PresenceService : Service() {
         if (signature == lastSignature) return
         lastSignature = signature
         scope.launch {
+            var appId = preset.appId.trim().ifBlank { snapshot.defaultAppId.trim() }
+            val needsImages = preset.largeImage.isNotBlank() || preset.smallImage.isNotBlank()
+            if (appId.isEmpty() && needsImages) {
+                val created = withContext(Dispatchers.IO) {
+                    app.discord.ensureApplicationId(account.token)
+                }
+                if (!created.isNullOrBlank()) {
+                    app.repository.setDefaultAppId(created)
+                    appId = created
+                }
+            }
+            val effective = if (appId.isNotBlank()) preset.copy(appId = appId) else preset
             val resolved = withContext(Dispatchers.IO) {
-                app.discord.resolvePresetAssets(preset, account.token)
+                app.discord.resolvePresetAssets(effective, account.token, appId)
             }
             if (!snapshot.enabled) return@launch
             app.discord.apply(account, resolved, data.presenceStartedAt ?: System.currentTimeMillis())
-            warnIfImagesFailed(preset, resolved)
+            warnIfImagesFailed(effective, resolved)
         }
     }
 
@@ -114,7 +126,7 @@ class PresenceService : Service() {
             if (result.startsWith("mp:")) continue
             val message = when {
                 !appIdValid ->
-                    "Informe um Application ID no preset para a imagem/GIF aparecer no Discord."
+                    "Não foi possível criar o Application ID automaticamente. Informe um no editor do preset."
                 local ->
                     "Não foi possível enviar a imagem/GIF ao Discord. Verifique a internet e reaplicar o preset."
                 else -> continue

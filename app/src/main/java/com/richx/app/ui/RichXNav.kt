@@ -179,7 +179,8 @@ fun RichXRoot() {
                 RichXBottomBar(
                     currentRoute = route,
                     onNavigate = { target ->
-                        if (target != route) {
+                        val popped = navController.popBackStack(target, inclusive = false)
+                        if (!popped) {
                             navController.navigate(target) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
