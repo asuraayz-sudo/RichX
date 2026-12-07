@@ -77,10 +77,11 @@ fun PresetEditorScreen(
     fun importImage(uri: Uri, target: String) {
         runCatching {
             val mime = context.contentResolver.getType(uri)
+            val name = uri.lastPathSegment.orEmpty().lowercase()
             val ext = when {
-                mime == "image/gif" -> "gif"
-                mime == "image/webp" -> "webp"
-                mime == "image/png" -> "png"
+                mime == "image/gif" || name.endsWith(".gif") -> "gif"
+                mime == "image/webp" || name.endsWith(".webp") -> "webp"
+                mime == "image/png" || name.endsWith(".png") -> "png"
                 else -> "jpg"
             }
             val dir = File(context.filesDir, "media").apply { mkdirs() }
