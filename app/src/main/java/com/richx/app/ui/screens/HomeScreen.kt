@@ -78,14 +78,14 @@ fun HomeScreen(
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 168.dp)
-                .width(38.dp)
-                .height(560.dp),
+                .padding(top = 150.dp)
+                .width(30.dp)
+                .height(520.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "CARTÃO DE IDENTIDADE • CARTÃO DE IDENTIDADE",
-                modifier = Modifier.width(560.dp).rotate(90f).alpha(0.4f),
+                modifier = Modifier.width(560.dp).rotate(90f).alpha(0.28f),
                 color = Color(0xFF56565C),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 22.sp,
@@ -97,7 +97,7 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().statusBarsPadding(),
-            contentPadding = PaddingValues(start = 24.dp, end = 56.dp, top = 16.dp, bottom = 220.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 220.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item {

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -94,19 +95,19 @@ fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Co
     Canvas(modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val stroke = w * 0.082f
-        val outer = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.31f, h * 0.23f)
-            lineTo(w * 0.67f, h * 0.23f)
-            quadraticBezierTo(w * 0.81f, h * 0.23f, w * 0.79f, h * 0.36f)
-            quadraticBezierTo(w * 0.75f, h * 0.58f, w * 0.63f, h * 0.72f)
-            quadraticBezierTo(w * 0.54f, h * 0.83f, w * 0.43f, h * 0.75f)
-            lineTo(w * 0.25f, h * 0.54f)
-            quadraticBezierTo(w * 0.16f, h * 0.43f, w * 0.23f, h * 0.32f)
+        val stroke = w * 0.075f
+        val body = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.50f, h * 0.35f)
+            cubicTo(w * 0.44f, h * 0.29f, w * 0.32f, h * 0.27f, w * 0.23f, h * 0.36f)
+            cubicTo(w * 0.13f, h * 0.46f, w * 0.14f, h * 0.66f, w * 0.26f, h * 0.80f)
+            cubicTo(w * 0.34f, h * 0.89f, w * 0.42f, h * 0.85f, w * 0.50f, h * 0.85f)
+            cubicTo(w * 0.58f, h * 0.85f, w * 0.66f, h * 0.89f, w * 0.74f, h * 0.80f)
+            cubicTo(w * 0.86f, h * 0.66f, w * 0.87f, h * 0.46f, w * 0.77f, h * 0.36f)
+            cubicTo(w * 0.68f, h * 0.27f, w * 0.56f, h * 0.29f, w * 0.50f, h * 0.35f)
             close()
         }
         drawPath(
-            outer,
+            body,
             color = color,
             style = Stroke(
                 width = stroke,
@@ -114,17 +115,13 @@ fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Co
                 join = androidx.compose.ui.graphics.StrokeJoin.Round
             )
         )
-        val cloud = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.37f, h * 0.60f)
-            cubicTo(w * 0.33f, h * 0.54f, w * 0.37f, h * 0.47f, w * 0.44f, h * 0.47f)
-            cubicTo(w * 0.45f, h * 0.40f, w * 0.55f, h * 0.38f, w * 0.58f, h * 0.45f)
-            cubicTo(w * 0.65f, h * 0.44f, w * 0.68f, h * 0.50f, w * 0.65f, h * 0.55f)
-            cubicTo(w * 0.69f, h * 0.58f, w * 0.67f, h * 0.64f, w * 0.60f, h * 0.64f)
-            lineTo(w * 0.42f, h * 0.64f)
-            cubicTo(w * 0.39f, h * 0.64f, w * 0.36f, h * 0.63f, w * 0.37f, h * 0.60f)
+        val leaf = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.51f, h * 0.32f)
+            cubicTo(w * 0.53f, h * 0.22f, w * 0.61f, h * 0.16f, w * 0.70f, h * 0.17f)
+            cubicTo(w * 0.70f, h * 0.25f, w * 0.62f, h * 0.32f, w * 0.54f, h * 0.33f)
             close()
         }
-        drawPath(cloud, color = color)
+        drawPath(leaf, color = color)
     }
 }
 
@@ -447,6 +444,31 @@ fun RichTextField(
 }
 
 @Composable
+fun RichSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = RichXColors.TextPrimary),
+        cursorBrush = SolidColor(Color.White),
+        decorationBox = { inner ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(placeholder, color = RichXColors.TextTertiary, fontSize = 15.sp)
+                }
+                inner()
+            }
+        }
+    )
+}
+
+@Composable
 fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
@@ -512,12 +534,12 @@ fun IdentityCard(
             .border(1.dp, RichXColors.Stroke, shape)
             .clickable(onClick = onClick)
     ) {
-        Column(Modifier.fillMaxSize().padding(26.dp)) {
+        Column(Modifier.fillMaxSize().padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MonoLabel(
                     "PERFIL USR#${account?.let { shortId(it.id, 10) } ?: "0000000000"}",
                     color = RichXColors.TextSecondary,
-                    fontSize = 12
+                    fontSize = 11
                 )
                 Spacer(Modifier.width(8.dp))
                 Icon(
@@ -531,7 +553,7 @@ fun IdentityCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(138.dp)
+                        .size(118.dp)
                         .clip(CircleShape)
                         .background(RichXColors.SurfaceSoft)
                 ) {
@@ -551,15 +573,15 @@ fun IdentityCard(
                         }
                     }
                 }
-                Spacer(Modifier.width(24.dp))
+                Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f)) {
-                    MonoLabel("IDENTIDADE DE", color = RichXColors.TextSecondary, fontSize = 12)
+                    MonoLabel("IDENTIDADE DE", color = RichXColors.TextSecondary, fontSize = 11)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = account?.displayName ?: "Sem conta",
                             color = RichXColors.TextPrimary,
-                            fontSize = 36.sp,
+                            fontSize = 32.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-1.2).sp,
                             maxLines = 1,
@@ -579,8 +601,9 @@ fun IdentityCard(
                         text = account?.let { "entrou em ${formatDate(it.addedAt)}" }
                             ?: "toque para conectar uma conta",
                         color = RichXColors.TextSecondary,
-                        fontSize = 15.sp,
-                        maxLines = 2
+                        fontSize = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

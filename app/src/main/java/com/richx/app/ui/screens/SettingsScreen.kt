@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -56,7 +57,7 @@ import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.InfoRow
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSwitch
-import com.richx.app.ui.components.RichTextField
+import com.richx.app.ui.components.RichSearchField
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.theme.RichXColors
@@ -133,7 +134,7 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
                     .background(Color(0xFF1A1A1C))
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -143,13 +144,12 @@ fun SettingsScreen(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f)) {
-                    RichTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = "Pesquisar configurações"
-                    )
-                }
+                RichSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "Pesquisar configurações",
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
@@ -235,36 +235,34 @@ fun SettingsScreen(
                     .border(1.dp, RichXColors.Stroke, RoundedCornerShape(28.dp))
                     .clickable(onClick = onOpenPresets)
             ) {
-                ArtIllustration(
-                    size = 168.dp,
-                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 70.dp)
-                        .width(100.dp)
-                        .fillMaxHeight()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color.Transparent, Color(0xFF1C1C1E))
-                            )
+                Row(
+                    Modifier.fillMaxSize().padding(start = 12.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.width(132.dp).fillMaxHeight(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ArtIllustration(size = 152.dp)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Preset Studio",
+                            color = RichXColors.TextPrimary,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.6).sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                )
-                Column(Modifier.align(Alignment.CenterStart).padding(start = 150.dp, end = 20.dp)) {
-                    Text(
-                        "Preset Studio",
-                        color = RichXColors.TextPrimary,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.7).sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "${data.presets.size} cartões criados",
-                        color = RichXColors.TextSecondary,
-                        fontSize = 13.sp
-                    )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${data.presets.size} cartões criados",
+                            color = RichXColors.TextSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
             }
         }

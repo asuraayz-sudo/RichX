@@ -41,7 +41,7 @@ import com.richx.app.ui.components.EmptyState
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.PresetCard
-import com.richx.app.ui.components.RichTextField
+import com.richx.app.ui.components.RichSearchField
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.theme.RichXColors
 
@@ -96,18 +96,17 @@ fun PresetsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
                     .background(Color(0xFF1A1A1C))
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Filled.Search, contentDescription = null, tint = RichXColors.TextTertiary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f)) {
-                    RichTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = "Pesquisar presets"
-                    )
-                }
+                RichSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "Pesquisar presets",
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
