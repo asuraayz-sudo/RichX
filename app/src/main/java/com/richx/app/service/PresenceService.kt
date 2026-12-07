@@ -67,8 +67,8 @@ class PresenceService : Service() {
     }
 
     private fun sync(data: AppData) {
-        val account = data.accounts.firstOrNull { it.id == data.activeAccountId }
-        val preset = data.presets.firstOrNull { it.id == data.activePresetId }
+        val account = data.activeAccount
+        val preset = data.activePreset
         if (!data.enabled) {
             app.discord.stop()
             lastSignature = null

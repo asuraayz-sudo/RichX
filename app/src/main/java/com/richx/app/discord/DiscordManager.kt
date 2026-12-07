@@ -304,6 +304,7 @@ class DiscordManager {
     private fun reconnectNow() {
         heartbeatJob?.cancel()
         heartbeatJob = null
+        sequence = null
         webSocket?.close(1001, "reconnecting")
         webSocket = null
         reconnect()
@@ -328,16 +329,16 @@ class DiscordManager {
             list += buildJsonObject {
                 put("type", 4)
                 put("name", "Custom Status")
-                put("state", preset.customStatusText.trim())
+                put("state", preset.customStatusText.trim().take(128))
                 val emoji = preset.customStatusEmoji.trim()
                 if (emoji.isNotEmpty()) {
-                    putJsonObject("emoji") { put("name", emoji) }
+                    putJsonObject("emoji") { put("name", emoji.take(32)) }
                 }
             }
         }
 
         val rich = buildJsonObject {
-            put("name", preset.activityName.ifBlank { preset.name.ifBlank { "RichX" } })
+            put("name", preset.activityName.ifBlank { preset.name.ifBlank { "RichX" } }.take(128))
             put("type", 0)
             preset.details.trim().takeIf { it.isNotEmpty() }?.let { put("details", it.take(128)) }
             preset.state.trim().takeIf { it.isNotEmpty() }?.let { put("state", it.take(128)) }
