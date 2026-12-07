@@ -12,7 +12,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.richx.app.ui.RichXRoot
+import com.richx.app.ui.theme.RichXColors
 import com.richx.app.ui.theme.RichXTheme
+import com.richx.app.util.Appearance
 
 class MainActivity : ComponentActivity() {
 
@@ -22,9 +24,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val light = Appearance.isLight(this)
+        RichXColors.applyTheme(light)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.BLACK)
+            statusBarStyle = if (light) {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            },
+            navigationBarStyle = if (light) {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.dark(Color.BLACK)
+            }
         )
         setContent {
             RichXTheme {

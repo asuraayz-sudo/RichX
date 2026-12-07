@@ -8,6 +8,7 @@ import com.richx.app.data.Account
 import com.richx.app.data.AppData
 import com.richx.app.data.Preset
 import com.richx.app.service.PresenceService
+import com.richx.app.util.Appearance
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
@@ -159,5 +160,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setTilt(enabled: Boolean) {
         viewModelScope.launch { repository.setTilt(enabled) }
+    }
+
+    fun setLightTheme(light: Boolean) {
+        Appearance.setLight(getApplication(), light)
+        viewModelScope.launch { repository.setLightTheme(light) }
     }
 }

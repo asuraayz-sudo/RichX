@@ -56,7 +56,6 @@ import com.richx.app.ui.components.ArtIllustration
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.InfoRow
 import com.richx.app.ui.components.MonoLabel
-import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichSearchField
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.components.ScreenHeader
@@ -65,7 +64,7 @@ import com.richx.app.ui.theme.RichXColors
 @Composable
 fun SettingsScreen(
     data: AppData,
-    onTilt: (Boolean) -> Unit,
+    onOpenAppearance: () -> Unit,
     onOpenDiscord: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenPresets: () -> Unit,
@@ -93,7 +92,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAbout = false }) {
-                    Text("Fechar", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Fechar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -134,7 +133,7 @@ fun SettingsScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF1A1A1C))
+                    .background(RichXColors.Card)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -157,8 +156,8 @@ fun SettingsScreen(
         item {
             Spacer(Modifier.height(2.dp))
             GlassCard(
-                Modifier.fillMaxWidth(),
-                color = Color(0xFF1C1C1E),
+                Modifier.fillMaxWidth().clickable(onClick = onOpenAppearance),
+                color = RichXColors.Surface,
                 shape = RoundedCornerShape(28.dp),
                 padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
             ) {
@@ -170,37 +169,37 @@ fun SettingsScreen(
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
+                        Modifier.size(48.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Filled.Settings, contentDescription = null, tint = RichXColors.TextPrimary, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Inclinação 3D nos cards",
+                            "Aparência",
                             color = RichXColors.TextPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "Configurações › Aparência",
+                            "Tema, inclinação 3D e efeitos",
                             color = RichXColors.TextSecondary,
                             fontSize = 13.sp
                         )
                     }
-                    RichSwitch(data.tilt3d, onTilt)
+                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                 }
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.fillMaxWidth().padding(start = 62.dp).height(1.dp).background(RichXColors.Stroke))
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
+                        Modifier.size(48.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = RichXColors.TextPrimary, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
@@ -219,7 +218,7 @@ fun SettingsScreen(
                     }
                     MonoLabel(
                         if (data.enabled) "ATIVO" else "PARADO",
-                        color = if (data.enabled) Color.White else RichXColors.TextTertiary,
+                        color = if (data.enabled) RichXColors.TextPrimary else RichXColors.TextTertiary,
                         fontSize = 10
                     )
                 }
@@ -232,7 +231,7 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .height(152.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFF1C1C1E))
+                    .background(RichXColors.Surface)
                     .border(1.dp, RichXColors.Stroke, RoundedCornerShape(28.dp))
                     .clickable(onClick = onOpenPresets)
             ) {
@@ -278,17 +277,18 @@ fun SettingsScreen(
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
-                    color = Color(0xFF1C1C1E),
+                    color = RichXColors.Surface,
                     shape = RoundedCornerShape(24.dp),
                     padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                 ) {
                     InfoRow(
                         icon = Icons.Filled.Settings,
                         title = "Aparência",
-                        subtitle = "Inclinação 3D e cartões",
+                        subtitle = "Tema, inclinação 3D e cartões",
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
-                        }
+                        },
+                        onClick = onOpenAppearance
                     )
                 }
             }
@@ -298,7 +298,7 @@ fun SettingsScreen(
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
-                    color = Color(0xFF1C1C1E),
+                    color = RichXColors.Surface,
                     shape = RoundedCornerShape(24.dp),
                     padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                 ) {
@@ -319,7 +319,7 @@ fun SettingsScreen(
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
-                    color = Color(0xFF1C1C1E),
+                    color = RichXColors.Surface,
                     shape = RoundedCornerShape(24.dp),
                     padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                 ) {
@@ -340,7 +340,7 @@ fun SettingsScreen(
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
-                    color = Color(0xFF1C1C1E),
+                    color = RichXColors.Surface,
                     shape = RoundedCornerShape(24.dp),
                     padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                 ) {
@@ -361,7 +361,7 @@ fun SettingsScreen(
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
-                    color = Color(0xFF1C1C1E),
+                    color = RichXColors.Surface,
                     shape = RoundedCornerShape(24.dp),
                     padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                 ) {

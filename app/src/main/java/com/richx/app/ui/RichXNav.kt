@@ -1,5 +1,6 @@
 package com.richx.app.ui
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -29,6 +31,7 @@ import com.richx.app.ui.components.NowPlayingPill
 import com.richx.app.ui.components.RichXBottomBar
 import com.richx.app.ui.screens.AccountsScreen
 import com.richx.app.ui.screens.DiscordScreen
+import com.richx.app.ui.screens.AppearanceScreen
 import com.richx.app.ui.screens.HomeScreen
 import com.richx.app.ui.screens.LogsScreen
 import com.richx.app.ui.screens.PresetEditorScreen
@@ -43,6 +46,7 @@ fun RichXRoot() {
     val data by viewModel.data.collectAsStateWithLifecycle()
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val logs by AppLog.lines.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
@@ -60,7 +64,7 @@ fun RichXRoot() {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(RichXColors.Black)) {
+    Box(Modifier.fillMaxSize().background(RichXColors.Bg)) {
         NavHost(
             navController = navController,
             startDestination = "home",
@@ -106,11 +110,23 @@ fun RichXRoot() {
             composable("settings") {
                 SettingsScreen(
                     data = data,
-                    onTilt = viewModel::setTilt,
+                    onOpenAppearance = { navController.navigate("appearance") },
                     onOpenDiscord = { navController.navigate("discord") },
                     onOpenAccounts = { navController.navigate("accounts") },
                     onOpenPresets = { navController.navigate("presets") },
                     onOpenLogs = { navController.navigate("logs") }
+                )
+            }
+
+            composable("appearance") {
+                AppearanceScreen(
+                    data = data,
+                    onBack = { navController.popBackStack() },
+                    onTheme = { light ->
+                        viewModel.setLightTheme(light)
+                        (context as? Activity)?.recreate()
+                    },
+                    onTilt = viewModel::setTilt
                 )
             }
 
@@ -166,8 +182,8 @@ fun RichXRoot() {
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.55f to Color.Black.copy(alpha = 0.9f),
-                            1f to Color.Black
+                            0.55f to RichXColors.Bg.copy(alpha = 0.9f),
+                            1f to RichXColors.Bg
                         )
                     )
             )

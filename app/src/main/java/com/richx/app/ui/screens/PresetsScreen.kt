@@ -76,14 +76,14 @@ fun PresetsScreen(
                     Box(
                         Modifier
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(RichXColors.TextPrimary)
                             .clickable(onClick = onNew)
                             .padding(horizontal = 16.dp, vertical = 9.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.Bg, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Novo", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Novo", color = RichXColors.Bg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -95,7 +95,7 @@ fun PresetsScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF1A1A1C))
+                    .background(RichXColors.Card)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -119,12 +119,12 @@ fun PresetsScreen(
                         Row(
                             Modifier
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(RichXColors.TextPrimary)
                                 .clickable(onClick = onNew)
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Novo preset", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Novo preset", color = RichXColors.Bg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                 )
@@ -153,16 +153,16 @@ fun PresetsScreen(
         item {
             GlassCard(
                 Modifier.fillMaxWidth().clickable(onClick = onNew),
-                color = Color(0xFF1A1A1C),
+                color = RichXColors.Card,
                 shape = RoundedCornerShape(24.dp),
                 padding = PaddingValues(18.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
+                        Modifier.size(46.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.TextPrimary, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {

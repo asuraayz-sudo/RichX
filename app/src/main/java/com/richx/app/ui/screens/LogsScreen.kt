@@ -45,7 +45,7 @@ fun LogsScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(RichXColors.Black)
+            .background(RichXColors.Bg)
             .statusBarsPadding()
     ) {
         Row(
@@ -68,7 +68,7 @@ fun LogsScreen(
                 },
                 enabled = lines.isNotEmpty()
             ) {
-                Text("Copiar", color = if (lines.isEmpty()) RichXColors.TextTertiary else Color.White)
+                Text("Copiar", color = if (lines.isEmpty()) RichXColors.TextTertiary else RichXColors.TextPrimary)
             }
             IconButton(onClick = onClear, enabled = lines.isNotEmpty()) {
                 Icon(

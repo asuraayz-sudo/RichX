@@ -111,7 +111,7 @@ fun DiscordScreen(
         item {
             GlassCard(
                 Modifier.fillMaxWidth(),
-                color = Color(0xFF1E1E20),
+                color = RichXColors.Card,
                 shape = RoundedCornerShape(24.dp),
                 padding = PaddingValues(18.dp)
             ) {
@@ -149,7 +149,7 @@ fun DiscordScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFF1B1B1D))
+                    .background(RichXColors.Card)
                     .border(1.dp, RichXColors.Stroke, RoundedCornerShape(28.dp))
             ) {
                 Box(Modifier.fillMaxWidth().height(188.dp)) {
@@ -162,14 +162,14 @@ fun DiscordScreen(
                             modifier = Modifier.matchParentSize()
                         )
                     } else {
-                        Box(Modifier.matchParentSize().background(Color(0xFF232326))) {
+                        Box(Modifier.matchParentSize().background(RichXColors.SurfaceElevated)) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val spacing = 24.dp.toPx()
                                 var y = 12.dp.toPx()
                                 while (y < size.height) {
                                     var x = 12.dp.toPx()
                                     while (x < size.width) {
-                                        drawCircle(Color.White.copy(alpha = 0.06f), 1.dp.toPx(), Offset(x, y))
+                                        drawCircle(RichXColors.TextPrimary.copy(alpha = 0.06f), 1.dp.toPx(), Offset(x, y))
                                         x += spacing
                                     }
                                     y += spacing
@@ -177,7 +177,7 @@ fun DiscordScreen(
                             }
                             RichXLogo(
                                 size = 150.dp,
-                                color = Color.White.copy(alpha = 0.10f),
+                                color = RichXColors.TextPrimary.copy(alpha = 0.10f),
                                 modifier = Modifier.align(Alignment.Center)
                             )
                         }
@@ -189,7 +189,7 @@ fun DiscordScreen(
                             .offset(y = 58.dp)
                             .size(116.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1B1B1D))
+                            .background(RichXColors.Card)
                             .padding(4.dp)
                             .clip(CircleShape)
                             .background(RichXColors.SurfaceSoft)
@@ -236,7 +236,7 @@ fun DiscordScreen(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF242427))
+                            .background(RichXColors.SurfaceElevated)
                             .padding(16.dp)
                     ) {
                         if (preset != null) {
@@ -279,14 +279,14 @@ fun DiscordScreen(
                                         Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.07f))
+                                            .background(RichXColors.TextPrimary.copy(alpha = 0.07f))
                                             .clickable { onEditPreset(preset.id) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             Icons.Filled.Edit,
                                             contentDescription = "Editar preset",
-                                            tint = Color.White,
+                                            tint = RichXColors.TextPrimary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -294,7 +294,7 @@ fun DiscordScreen(
                                 if (preset.hasCustomStatus) {
                                     Spacer(Modifier.height(14.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.6f)))
+                                        Box(Modifier.size(6.dp).clip(CircleShape).background(RichXColors.TextPrimary.copy(alpha = 0.6f)))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             "${preset.customStatusEmoji} ${preset.customStatusText}".trim(),
@@ -331,11 +331,11 @@ fun DiscordScreen(
                                 Box(
                                     Modifier
                                         .clip(CircleShape)
-                                        .background(Color.White)
+                                        .background(RichXColors.TextPrimary)
                                         .clickable(onClick = onOpenPresets)
                                         .padding(horizontal = 16.dp, vertical = 9.dp)
                                 ) {
-                                    Text("Escolher preset", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text("Escolher preset", color = RichXColors.Bg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -349,7 +349,7 @@ fun DiscordScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF1A1A1C))
+                    .background(RichXColors.Card)
                     .border(1.dp, RichXColors.Stroke, RoundedCornerShape(24.dp))
                     .clickable(enabled = account != null) { confirmSignOut = true }
                     .padding(vertical = 20.dp),

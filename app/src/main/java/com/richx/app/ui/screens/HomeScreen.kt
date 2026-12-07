@@ -86,7 +86,7 @@ fun HomeScreen(
             Text(
                 text = "CARTÃO DE IDENTIDADE • CARTÃO DE IDENTIDADE",
                 modifier = Modifier.width(560.dp).rotate(90f).alpha(0.28f),
-                color = Color(0xFF56565C),
+                color = RichXColors.TextTertiary,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 22.sp,
                 letterSpacing = 3.sp,
@@ -163,7 +163,7 @@ fun HomeScreen(
             item {
                 GlassCard(
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDiscord),
-                    color = Color(0xFF1E1E20),
+                    color = RichXColors.Card,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                     padding = PaddingValues(18.dp)
                 ) {
@@ -231,12 +231,12 @@ fun HomeScreen(
                             Row(
                                 Modifier
                                     .clip(CircleShape)
-                                    .background(Color.White)
+                                    .background(RichXColors.TextPrimary)
                                     .clickable(onClick = onNewPreset)
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Criar preset", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Criar preset", color = RichXColors.Bg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
                         }
                     )
@@ -264,12 +264,12 @@ fun HomeScreen(
                             Row(
                                 Modifier
                                     .clip(CircleShape)
-                                    .background(Color.White)
+                                    .background(RichXColors.TextPrimary)
                                     .clickable(onClick = onNewPreset)
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Novo preset", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Novo preset", color = RichXColors.Bg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
                         }
                     )

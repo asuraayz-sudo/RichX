@@ -94,4 +94,6 @@ class AppRepository(private val context: Context) {
     }
 
     suspend fun setTilt(enabled: Boolean) = update { it.copy(tilt3d = enabled) }
+
+    suspend fun setLightTheme(light: Boolean) = update { it.copy(lightTheme = light) }
 }

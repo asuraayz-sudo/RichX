@@ -134,7 +134,7 @@ fun AccountsScreen(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xFF161618))
+                            .background(RichXColors.Card)
                             .padding(4.dp)
                     ) {
                         listOf("Token", "E-mail e senha").forEachIndexed { index, label ->
@@ -143,7 +143,7 @@ fun AccountsScreen(
                                 Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (selected) Color(0xFF2C2C2E) else Color.Transparent)
+                                    .background(if (selected) RichXColors.SurfaceSoft else Color.Transparent)
                                     .clickable(enabled = !loading) {
                                         authMode = index
                                         error = null
@@ -154,7 +154,7 @@ fun AccountsScreen(
                             ) {
                                 Text(
                                     label,
-                                    color = if (selected) Color.White else RichXColors.TextSecondary,
+                                    color = if (selected) RichXColors.TextPrimary else RichXColors.TextSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -185,7 +185,7 @@ fun AccountsScreen(
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .background(RichXColors.TextPrimary.copy(alpha = 0.08f))
                                     .clickable {
                                         clipboard.getText()?.text?.let { token = it.trim(); error = null }
                                     }
@@ -240,7 +240,7 @@ fun AccountsScreen(
                             Text(
                                 if (smsSent) "Código enviado. Reenviar por SMS"
                                 else "Enviar código por SMS",
-                                color = Color.White,
+                                color = RichXColors.TextPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.clickable(enabled = !loading) {
@@ -292,7 +292,7 @@ fun AccountsScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = Color.White
+                            color = RichXColors.TextPrimary
                         )
                     } else {
                         Text(
@@ -301,7 +301,7 @@ fun AccountsScreen(
                                 authMode == 0 -> "Conectar"
                                 else -> "Entrar"
                             },
-                            color = Color.White,
+                            color = RichXColors.TextPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -339,7 +339,7 @@ fun AccountsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showHelp = false }) {
-                    Text("Entendi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Entendi", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -383,14 +383,14 @@ fun AccountsScreen(
                     Box(
                         Modifier
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(RichXColors.TextPrimary)
                             .clickable { showAdd = true }
                             .padding(horizontal = 16.dp, vertical = 9.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.Bg, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Conta", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Conta", color = RichXColors.Bg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -406,12 +406,12 @@ fun AccountsScreen(
                         Row(
                             Modifier
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(RichXColors.TextPrimary)
                                 .clickable { showAdd = true }
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Adicionar conta", color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Adicionar conta", color = RichXColors.Bg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                 )
@@ -421,7 +421,7 @@ fun AccountsScreen(
                 val active = account.id == data.activeAccountId
                 GlassCard(
                     Modifier.fillMaxWidth(),
-                    color = Color(0xFF1C1C1E),
+                    color = RichXColors.Surface,
                     shape = RoundedCornerShape(26.dp),
                     padding = PaddingValues(18.dp)
                 ) {
@@ -431,7 +431,7 @@ fun AccountsScreen(
                                 .size(54.dp)
                                 .clip(CircleShape)
                                 .background(RichXColors.SurfaceSoft)
-                                .border(1.dp, if (active) Color.White.copy(alpha = 0.65f) else RichXColors.Stroke, CircleShape)
+                                .border(1.dp, if (active) RichXColors.TextPrimary.copy(alpha = 0.65f) else RichXColors.Stroke, CircleShape)
                         ) {
                             AsyncImage(
                                 model = account.avatarUrl,
@@ -463,23 +463,23 @@ fun AccountsScreen(
                             Row(
                                 Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .background(RichXColors.TextPrimary.copy(alpha = 0.10f))
                                     .padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.size(5.dp).clip(CircleShape).background(Color.White))
+                                Box(Modifier.size(5.dp).clip(CircleShape).background(RichXColors.TextPrimary))
                                 Spacer(Modifier.width(6.dp))
-                                MonoLabel("EM USO", color = Color.White, fontSize = 9)
+                                MonoLabel("EM USO", color = RichXColors.TextPrimary, fontSize = 9)
                             }
                         } else {
                             Text(
                                 "Usar",
-                                color = Color.Black,
+                                color = RichXColors.Bg,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(Color.White)
+                                    .background(RichXColors.TextPrimary)
                                     .clickable { onSwitch(account.id) }
                                     .padding(horizontal = 14.dp, vertical = 7.dp)
                             )
@@ -502,16 +502,16 @@ fun AccountsScreen(
             item {
                 GlassCard(
                     Modifier.fillMaxWidth().clickable { showAdd = true },
-                    color = Color(0xFF1A1A1C),
+                    color = RichXColors.Card,
                     shape = RoundedCornerShape(24.dp),
                     padding = PaddingValues(18.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
+                            Modifier.size(46.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.TextPrimary, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
@@ -528,7 +528,7 @@ fun AccountsScreen(
         item {
             GlassCard(
                 Modifier.fillMaxWidth().clickable { showHelp = true },
-                color = Color(0xFF1A1A1C),
+                color = RichXColors.Card,
                 padding = PaddingValues(18.dp),
                 shape = RoundedCornerShape(24.dp)
             ) {

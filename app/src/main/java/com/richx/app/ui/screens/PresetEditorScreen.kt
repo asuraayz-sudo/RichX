@@ -279,7 +279,7 @@ fun PresetEditorScreen(
                         .fillMaxWidth()
                         .height(54.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF232326))
+                        .background(RichXColors.SurfaceElevated)
                         .clickable {
                             if (validate()) {
                                 onSave(draft, true)
@@ -318,13 +318,13 @@ private fun ActivityTypeChip(label: String, selected: Boolean, onClick: () -> Un
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) Color.White else Color(0xFF232326))
+            .background(if (selected) RichXColors.TextPrimary else RichXColors.SurfaceElevated)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
         Text(
             label,
-            color = if (selected) Color.Black else RichXColors.TextSecondary,
+            color = if (selected) RichXColors.Bg else RichXColors.TextSecondary,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -343,18 +343,18 @@ private fun ImagePickerRow(value: String, onPick: () -> Unit, onClear: () -> Uni
                 modifier = Modifier
                     .size(46.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF232326))
+                    .background(RichXColors.SurfaceElevated)
             )
             Spacer(Modifier.width(10.dp))
         }
         Box(
             Modifier
                 .clip(RoundedCornerShape(50))
-                .background(Color.White)
+                .background(RichXColors.TextPrimary)
                 .clickable(onClick = onPick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            Text("Escolher imagem/GIF", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Escolher imagem/GIF", color = RichXColors.Bg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         if (value.isNotBlank()) {
             Spacer(Modifier.width(8.dp))
@@ -375,7 +375,7 @@ private fun FieldGroup(title: String, content: @Composable () -> Unit) {
         Spacer(Modifier.height(10.dp))
         GlassCard(
             Modifier.fillMaxWidth(),
-            color = Color(0xFF1C1C1E),
+            color = RichXColors.Surface,
             shape = RoundedCornerShape(24.dp),
             padding = PaddingValues(16.dp)
         ) {

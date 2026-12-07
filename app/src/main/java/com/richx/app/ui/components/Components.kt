@@ -93,37 +93,22 @@ import com.richx.app.util.formatDate
 import com.richx.app.util.shortId
 
 @Composable
-fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Color.White) {
+fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = RichXColors.TextPrimary) {
     Canvas(modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val stroke = w * 0.075f
-        val body = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.50f, h * 0.35f)
-            cubicTo(w * 0.44f, h * 0.29f, w * 0.32f, h * 0.27f, w * 0.23f, h * 0.36f)
-            cubicTo(w * 0.13f, h * 0.46f, w * 0.14f, h * 0.66f, w * 0.26f, h * 0.80f)
-            cubicTo(w * 0.34f, h * 0.89f, w * 0.42f, h * 0.85f, w * 0.50f, h * 0.85f)
-            cubicTo(w * 0.58f, h * 0.85f, w * 0.66f, h * 0.89f, w * 0.74f, h * 0.80f)
-            cubicTo(w * 0.86f, h * 0.66f, w * 0.87f, h * 0.46f, w * 0.77f, h * 0.36f)
-            cubicTo(w * 0.68f, h * 0.27f, w * 0.56f, h * 0.29f, w * 0.50f, h * 0.35f)
-            close()
+        val s = width / 24f
+        val path = androidx.compose.ui.graphics.Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            moveTo(10 * s, 6 * s); lineTo(14 * s, 6 * s); lineTo(14 * s, 7 * s); lineTo(16 * s, 7 * s)
+            lineTo(16 * s, 9 * s); lineTo(17 * s, 9 * s); lineTo(17 * s, 12 * s); lineTo(18 * s, 12 * s)
+            lineTo(18 * s, 16 * s); lineTo(18 * s, 17 * s); lineTo(16 * s, 17 * s); lineTo(16 * s, 18 * s)
+            lineTo(8 * s, 18 * s); lineTo(8 * s, 17 * s); lineTo(6 * s, 17 * s); lineTo(6 * s, 16 * s)
+            lineTo(5 * s, 16 * s); lineTo(5 * s, 14 * s); lineTo(4 * s, 14 * s); lineTo(4 * s, 11 * s)
+            lineTo(5 * s, 11 * s); lineTo(5 * s, 9 * s); lineTo(6 * s, 9 * s); lineTo(6 * s, 7 * s)
+            lineTo(7 * s, 7 * s); lineTo(7 * s, 6 * s); close()
+            moveTo(9 * s, 10 * s); lineTo(11 * s, 10 * s); lineTo(11 * s, 15 * s); lineTo(9 * s, 15 * s); close()
+            moveTo(14 * s, 10 * s); lineTo(16 * s, 10 * s); lineTo(16 * s, 15 * s); lineTo(14 * s, 15 * s); close()
         }
-        drawPath(
-            body,
-            color = color,
-            style = Stroke(
-                width = stroke,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                join = androidx.compose.ui.graphics.StrokeJoin.Round
-            )
-        )
-        val leaf = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.51f, h * 0.32f)
-            cubicTo(w * 0.53f, h * 0.22f, w * 0.61f, h * 0.16f, w * 0.70f, h * 0.17f)
-            cubicTo(w * 0.70f, h * 0.25f, w * 0.62f, h * 0.32f, w * 0.54f, h * 0.33f)
-            close()
-        }
-        drawPath(leaf, color = color)
+        drawPath(path, color = color)
     }
 }
 
@@ -149,7 +134,7 @@ fun MonoLabel(
 
 @Composable
 fun DottedBackground(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().background(RichXColors.Black)) {
+    Box(modifier.fillMaxSize().background(RichXColors.Bg)) {
         Canvas(Modifier.fillMaxSize()) {
             val spacing = 27.dp.toPx()
             val radius = 0.9.dp.toPx()
@@ -157,7 +142,7 @@ fun DottedBackground(modifier: Modifier = Modifier) {
             while (y < size.height) {
                 var x = 16.dp.toPx()
                 while (x < size.width) {
-                    drawCircle(Color.White.copy(alpha = 0.05f), radius, Offset(x, y))
+                    drawCircle(RichXColors.TextPrimary.copy(alpha = 0.05f), radius, Offset(x, y))
                     x += spacing
                 }
                 y += spacing
@@ -165,25 +150,25 @@ fun DottedBackground(modifier: Modifier = Modifier) {
 
             val big = size.width * 0.9f
             drawRoundRect(
-                color = Color(0xFF0A0A0B),
+                color = RichXColors.SurfaceSoft,
                 topLeft = Offset(size.width * 0.62f, size.height * 0.06f),
                 size = Size(big, big),
                 cornerRadius = CornerRadius(size.width * 0.26f)
             )
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.022f),
+                color = RichXColors.TextPrimary.copy(alpha = 0.022f),
                 topLeft = Offset(size.width * 0.62f, size.height * 0.06f),
                 size = Size(big, big),
                 cornerRadius = CornerRadius(size.width * 0.26f),
                 style = Stroke(width = 1.2.dp.toPx())
             )
             drawCircle(
-                color = Color(0xFF08080A),
+                color = RichXColors.SurfaceSoft,
                 radius = size.width * 0.55f,
                 center = Offset(-size.width * 0.10f, size.height * 0.82f)
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.02f),
+                color = RichXColors.TextPrimary.copy(alpha = 0.02f),
                 radius = size.width * 0.55f,
                 center = Offset(-size.width * 0.10f, size.height * 0.82f),
                 style = Stroke(width = 1.2.dp.toPx())
@@ -212,10 +197,10 @@ fun GlassCard(
 
 fun presetBrush(seed: String): Brush {
     val tones = listOf(
-        Color(0xFF26262A),
-        Color(0xFF222226),
-        Color(0xFF2A2A2C),
-        Color(0xFF1F1F22)
+        RichXColors.SurfaceElevated,
+        RichXColors.SurfaceSoft,
+        RichXColors.SurfaceSoft,
+        RichXColors.Card
     )
     val index = (seed.hashCode().let { if (it == Int.MIN_VALUE) 0 else kotlin.math.abs(it) }) % tones.size
     return SolidColor(tones[index])
@@ -243,50 +228,58 @@ fun ArtTile(
         } else {
             Text(
                 text = (seed.firstOrNull()?.uppercaseChar() ?: 'R').toString(),
-                color = Color.White.copy(alpha = 0.55f),
+                color = RichXColors.TextPrimary.copy(alpha = 0.55f),
                 fontSize = (size.value / 3.1f).sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.SansSerif
             )
         }
         Box(
-            Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            Modifier.matchParentSize().border(1.dp, RichXColors.TextPrimary.copy(alpha = 0.08f), shape)
         )
     }
 }
 
 @Composable
-fun Modifier.tilt3d(enabled: Boolean = true, maxDegrees: Float = 2.8f): Modifier {
+fun Modifier.tilt3d(enabled: Boolean = true, maxDegrees: Float = 7.5f): Modifier {
     val context = LocalContext.current
     var rotationX by remember { mutableFloatStateOf(0f) }
     var rotationY by remember { mutableFloatStateOf(0f) }
 
-    DisposableEffect(enabled, context) {
+    DisposableEffect(enabled, context, maxDegrees) {
         if (!enabled) {
             rotationX = 0f
             rotationY = 0f
             return@DisposableEffect onDispose { }
         }
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
-            ?: manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         if (manager == null || sensor == null) {
             return@DisposableEffect onDispose { }
         }
         val listener = object : SensorEventListener {
-            private var lastUpdate = 0L
+            private var gx = 0f
+            private var gy = 9.81f
+            private var gz = 0f
+            private var baseX: Float? = null
+            private var baseY: Float? = null
+
             override fun onSensorChanged(event: SensorEvent) {
-                val now = System.currentTimeMillis()
-                if (now - lastUpdate < 45) return
-                lastUpdate = now
-                val matrix = FloatArray(9)
-                SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                val orientation = FloatArray(3)
-                SensorManager.getOrientation(matrix, orientation)
-                val pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
-                val roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
-                rotationX = (-pitch * 0.45f).coerceIn(-maxDegrees, maxDegrees)
-                rotationY = (roll * 0.45f).coerceIn(-maxDegrees, maxDegrees)
+                if (event.values.size < 3) return
+                gx += (event.values[0] - gx) * 0.18f
+                gy += (event.values[1] - gy) * 0.18f
+                gz += (event.values[2] - gz) * 0.18f
+                val norm = kotlin.math.sqrt(gx * gx + gy * gy)
+                if (norm < 1f) return
+                val tiltX = Math.toDegrees(kotlin.math.atan2(gz.toDouble(), norm.toDouble())).toFloat()
+                val tiltY = Math.toDegrees(kotlin.math.atan2(gx.toDouble(), norm.toDouble())).toFloat()
+                if (baseX == null) {
+                    baseX = tiltX
+                    baseY = tiltY
+                }
+                rotationX = (-(tiltX - baseX!!) * 0.9f).coerceIn(-maxDegrees, maxDegrees)
+                rotationY = ((tiltY - baseY!!) * 0.9f).coerceIn(-maxDegrees, maxDegrees)
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -297,19 +290,19 @@ fun Modifier.tilt3d(enabled: Boolean = true, maxDegrees: Float = 2.8f): Modifier
 
     val animatedX by animateFloatAsState(
         targetValue = if (enabled) rotationX else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "tiltX"
     )
     val animatedY by animateFloatAsState(
         targetValue = if (enabled) rotationY else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "tiltY"
     )
 
     return this.graphicsLayer {
         rotationX = animatedX
         rotationY = animatedY
-        cameraDistance = 24f * density
+        cameraDistance = 14f * density
     }
 }
 
@@ -319,8 +312,8 @@ fun CircleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 46.dp,
-    tint: Color = Color.White,
-    background: Color = Color(0xFF2A2A2C)
+    tint: Color = RichXColors.TextPrimary,
+    background: Color = RichXColors.SurfaceSoft
 ) {
     Box(
         modifier
@@ -337,7 +330,7 @@ fun CircleIconButton(
 @Composable
 fun DiscordBadge(size: Dp = 44.dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Color(0xFF2C2C2E)),
+        Modifier.size(size).clip(CircleShape).background(RichXColors.SurfaceSoft),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -397,11 +390,11 @@ fun RichSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Bo
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = Color(0xFF8B8B90),
+            checkedThumbColor = RichXColors.TextPrimary,
+            checkedTrackColor = RichXColors.TextTertiary,
             checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = Color(0xFFE9E9EC),
-            uncheckedTrackColor = Color(0xFF3A3A3C),
+            uncheckedThumbColor = RichXColors.TextPrimary,
+            uncheckedTrackColor = RichXColors.SurfaceSoft,
             uncheckedBorderColor = Color.Transparent
         )
     )
@@ -434,11 +427,11 @@ fun RichTextField(
         maxLines = maxLines,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color(0xFF171719),
-            unfocusedContainerColor = Color(0xFF141416),
-            focusedBorderColor = Color.White.copy(alpha = 0.22f),
+            focusedContainerColor = RichXColors.SurfaceSoft,
+            unfocusedContainerColor = RichXColors.SurfaceSoft,
+            focusedBorderColor = RichXColors.TextPrimary.copy(alpha = 0.22f),
             unfocusedBorderColor = RichXColors.Stroke,
-            cursorColor = Color.White,
+            cursorColor = RichXColors.TextPrimary,
             focusedTextColor = RichXColors.TextPrimary,
             unfocusedTextColor = RichXColors.TextPrimary
         )
@@ -458,7 +451,7 @@ fun RichSearchField(
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = RichXColors.TextPrimary),
-        cursorBrush = SolidColor(Color.White),
+        cursorBrush = SolidColor(RichXColors.TextPrimary),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) {
@@ -483,18 +476,18 @@ fun PrimaryButton(
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (enabled) Color.White else Color(0xFF232326))
+            .background(if (enabled) RichXColors.TextPrimary else RichXColors.SurfaceElevated)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = if (enabled) Color.Black else RichXColors.TextTertiary, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = if (enabled) RichXColors.Bg else RichXColors.TextTertiary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
                 text,
-                color = if (enabled) Color.Black else RichXColors.TextTertiary,
+                color = if (enabled) RichXColors.Bg else RichXColors.TextTertiary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
             )
@@ -568,10 +561,10 @@ fun IdentityCard(
                         )
                     } else {
                         Box(
-                            Modifier.matchParentSize().background(Color(0xFF2B2B2E)),
+                            Modifier.matchParentSize().background(RichXColors.SurfaceSoft),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("?", color = Color.White.copy(alpha = 0.4f), fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                            Text("?", color = RichXColors.TextPrimary.copy(alpha = 0.4f), fontSize = 42.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -632,7 +625,7 @@ fun PresetCard(
             .background(RichXColors.Card)
             .border(
                 1.dp,
-                if (isActive) Color.White.copy(alpha = 0.22f) else RichXColors.Stroke,
+                if (isActive) RichXColors.TextPrimary.copy(alpha = 0.22f) else RichXColors.Stroke,
                 shape
             )
             .clickable(onClick = onOpen)
@@ -654,9 +647,9 @@ fun PresetCard(
                 Spacer(Modifier.weight(1f))
                 if (isActive) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(5.dp).clip(CircleShape).background(Color.White))
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(RichXColors.TextPrimary))
                         Spacer(Modifier.width(7.dp))
-                        MonoLabel("ATIVO", color = Color.White, fontSize = 10)
+                        MonoLabel("ATIVO", color = RichXColors.TextPrimary, fontSize = 10)
                     }
                 }
             }
@@ -699,17 +692,17 @@ fun PresetCard(
                 .padding(end = 22.dp, bottom = 22.dp)
                 .size(50.dp)
                 .clip(CircleShape)
-                .background(if (isActive) Color.White.copy(alpha = 0.10f) else Color.White)
+                .background(if (isActive) RichXColors.TextPrimary.copy(alpha = 0.10f) else RichXColors.TextPrimary)
                 .clickable(onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             if (isActive) {
-                Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(Color.White))
+                Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(RichXColors.TextPrimary))
             } else {
                 Icon(
                     Icons.Filled.PlayArrow,
                     contentDescription = "Aplicar preset",
-                    tint = Color.Black,
+                    tint = RichXColors.Bg,
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -736,7 +729,7 @@ fun RichXBottomBar(
             .fillMaxWidth()
             .height(66.dp)
             .clip(RoundedCornerShape(33.dp))
-            .background(Color(0xF2141416))
+            .background(RichXColors.Surface.copy(alpha = 0.95f))
             .border(1.dp, RichXColors.StrokeStrong, RoundedCornerShape(33.dp))
             .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -748,14 +741,14 @@ fun RichXBottomBar(
                     .weight(1f)
                     .height(48.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(if (active) Color(0xFF3A3A3C) else Color.Transparent)
+                    .background(if (active) RichXColors.SurfaceSoft else Color.Transparent)
                     .clickable { onNavigate(item.route) },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     item.icon,
                     contentDescription = item.label,
-                    tint = if (active) Color.White else RichXColors.TextTertiary,
+                    tint = if (active) RichXColors.TextPrimary else RichXColors.TextTertiary,
                     modifier = Modifier.size(25.dp)
                 )
             }
@@ -776,7 +769,7 @@ fun NowPlayingPill(
             .fillMaxWidth()
             .height(68.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xF2161618))
+            .background(RichXColors.Surface.copy(alpha = 0.95f))
             .border(1.dp, RichXColors.StrokeStrong, RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp),
@@ -813,14 +806,14 @@ fun NowPlayingPill(
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(if (active) Color.White.copy(alpha = 0.10f) else Color.White)
+                .background(if (active) RichXColors.TextPrimary.copy(alpha = 0.10f) else RichXColors.TextPrimary)
                 .clickable(onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             if (active) {
-                Box(Modifier.size(13.dp).clip(RoundedCornerShape(3.dp)).background(Color.White))
+                Box(Modifier.size(13.dp).clip(RoundedCornerShape(3.dp)).background(RichXColors.TextPrimary))
             } else {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Aplicar", tint = Color.Black, modifier = Modifier.size(24.dp))
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Aplicar", tint = RichXColors.Bg, modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -850,10 +843,10 @@ fun InfoRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
+            Modifier.size(46.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+            Icon(icon, contentDescription = null, tint = RichXColors.TextPrimary, modifier = Modifier.size(21.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -921,7 +914,7 @@ fun ArtIllustration(modifier: Modifier = Modifier, size: Dp = 120.dp) {
     Canvas(modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val white = Color.White.copy(alpha = 0.92f)
+        val white = RichXColors.TextPrimary.copy(alpha = 0.92f)
         drawCircle(white, radius = w * 0.20f, center = Offset(w * 0.34f, h * 0.52f))
         drawCircle(white, radius = w * 0.26f, center = Offset(w * 0.54f, h * 0.46f))
         drawCircle(white, radius = w * 0.18f, center = Offset(w * 0.72f, h * 0.56f))
@@ -931,7 +924,7 @@ fun ArtIllustration(modifier: Modifier = Modifier, size: Dp = 120.dp) {
             size = Size(w * 0.50f, h * 0.18f),
             cornerRadius = CornerRadius(w * 0.09f, w * 0.09f)
         )
-        val eye = Color(0xFF1C1C1E)
+        val eye = RichXColors.Surface
         drawRoundRect(
             color = eye,
             topLeft = Offset(w * 0.44f, h * 0.40f),
