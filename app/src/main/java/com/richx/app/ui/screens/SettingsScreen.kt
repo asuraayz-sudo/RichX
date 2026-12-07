@@ -68,7 +68,8 @@ fun SettingsScreen(
     onTilt: (Boolean) -> Unit,
     onOpenDiscord: () -> Unit,
     onOpenAccounts: () -> Unit,
-    onOpenPresets: () -> Unit
+    onOpenPresets: () -> Unit,
+    onOpenLogs: () -> Unit
 ) {
     val context = LocalContext.current
     var showAbout by remember { mutableStateOf(false) }
@@ -377,7 +378,8 @@ fun SettingsScreen(
                                     Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/asuraayz-sudo/RichX"))
                                 )
                             }
-                        }
+                        },
+                        onLongClick = onOpenLogs
                     )
                 }
             }

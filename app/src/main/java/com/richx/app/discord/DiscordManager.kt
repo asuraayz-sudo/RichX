@@ -2,6 +2,7 @@ package com.richx.app.discord
 
 import com.richx.app.data.Account
 import com.richx.app.data.Preset
+import com.richx.app.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -391,6 +392,10 @@ class DiscordManager {
             val appId = preset.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
                 ?: DEFAULT_RICHX_APP_ID
             put("application_id", appId)
+            AppLog.d(
+                "RPC",
+                "activity appId=$appId large='${preset.largeImage.take(120)}' small='${preset.smallImage.take(120)}'"
+            )
         }
         list += rich
         return list
@@ -516,14 +521,17 @@ class DiscordManager {
     private fun resolveAsset(value: String, appId: String, token: String): String {
         if (value.isBlank() || value.startsWith("mp:")) return value
         if (value.startsWith("http://") || value.startsWith("https://")) {
+            AppLog.d("ASSET", "URL externa: " + value.take(200))
             return resolveExternal(value, appId, token) ?: value
         }
         val path = runCatching { java.net.URI(value).path }.getOrNull()
             ?: value.removePrefix("file://")
         val file = File(path)
+        AppLog.d("ASSET", "arquivo local: " + path + " existe=" + file.exists() + " tamanho=" + file.length())
         if (file.exists() && file.length() > 0) {
             val publicUrl = uploadCache[path]
                 ?: uploadToHost(file)?.also { uploadCache[path] = it }
+            AppLog.d("ASSET", "upload resultado: " + (publicUrl ?: "falhou"))
             if (publicUrl != null) {
                 return resolveExternal(publicUrl, appId, token) ?: publicUrl
             }
@@ -537,6 +545,7 @@ class DiscordManager {
         val body = buildJsonObject {
             putJsonArray("urls") { add(url) }
         }
+        AppLog.d("ASSET", "external-assets appId=" + appId + " url=" + url.take(200))
         val request = Request.Builder()
             .url("https://discord.com/api/v10/applications/$appId/external-assets")
             .header("Authorization", token)
@@ -546,8 +555,9 @@ class DiscordManager {
             .build()
         return runCatching {
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use resolveExternalV9(url, appId, token)
                 val raw = response.body?.string().orEmpty()
+                AppLog.d("ASSET", "v10 -> HTTP " + response.code + ": " + raw.take(300))
+                if (!response.isSuccessful) return@use resolveExternalV9(url, appId, token)
                 parseExternalPath(raw, url)
             }
         }.getOrNull()
@@ -566,8 +576,10 @@ class DiscordManager {
             .build()
         return runCatching {
             client.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                AppLog.d("ASSET", "v9 -> HTTP " + response.code + ": " + raw.take(300))
                 if (!response.isSuccessful) return@use null
-                parseExternalPath(response.body?.string().orEmpty(), url)
+                parseExternalPath(raw, url)
             }
         }.getOrNull()
     }
@@ -576,8 +588,12 @@ class DiscordManager {
         val array = json.parseToJsonElement(raw).jsonArray
         val path = array.firstOrNull()?.jsonObject
             ?.get("external_asset_path")?.jsonPrimitive?.contentOrNull
-        if (path.isNullOrBlank()) return null
+        if (path.isNullOrBlank()) {
+            AppLog.d("ASSET", "sem external_asset_path na resposta")
+            return null
+        }
         val mp = if (path.startsWith("mp:")) path else "mp:$path"
+        AppLog.d("ASSET", "path=" + mp)
         externalAssetCache[url] = mp
         return mp
     }
@@ -601,6 +617,7 @@ class DiscordManager {
         val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
         fields.forEach { (key, value) -> builder.addFormDataPart(key, value) }
         builder.addFormDataPart("fileToUpload", file.name, file.asRequestBody(mime.toMediaType()))
+        AppLog.d("UPLOAD", "enviando " + file.name + " (" + file.length() + " bytes) para " + endpoint)
         val request = Request.Builder()
             .url(endpoint)
             .header("User-Agent", USER_AGENT)
@@ -609,6 +626,7 @@ class DiscordManager {
         return runCatching {
             client.newCall(request).execute().use { response ->
                 val text = response.body?.string()?.trim().orEmpty()
+                AppLog.d("UPLOAD", endpoint + " -> HTTP " + response.code + ": " + text.take(200))
                 if (response.isSuccessful && text.startsWith("http")) text else null
             }
         }.getOrNull()

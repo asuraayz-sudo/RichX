@@ -30,16 +30,19 @@ import com.richx.app.ui.components.RichXBottomBar
 import com.richx.app.ui.screens.AccountsScreen
 import com.richx.app.ui.screens.DiscordScreen
 import com.richx.app.ui.screens.HomeScreen
+import com.richx.app.ui.screens.LogsScreen
 import com.richx.app.ui.screens.PresetEditorScreen
 import com.richx.app.ui.screens.PresetsScreen
 import com.richx.app.ui.screens.SettingsScreen
 import com.richx.app.ui.theme.RichXColors
+import com.richx.app.util.AppLog
 
 @Composable
 fun RichXRoot() {
     val viewModel: AppViewModel = viewModel()
     val data by viewModel.data.collectAsStateWithLifecycle()
     val connection by viewModel.connection.collectAsStateWithLifecycle()
+    val logs by AppLog.lines.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
@@ -106,7 +109,16 @@ fun RichXRoot() {
                     onTilt = viewModel::setTilt,
                     onOpenDiscord = { navController.navigate("discord") },
                     onOpenAccounts = { navController.navigate("accounts") },
-                    onOpenPresets = { navController.navigate("presets") }
+                    onOpenPresets = { navController.navigate("presets") },
+                    onOpenLogs = { navController.navigate("logs") }
+                )
+            }
+
+            composable("logs") {
+                LogsScreen(
+                    lines = logs,
+                    onBack = { navController.popBackStack() },
+                    onClear = AppLog::clear
                 )
             }
 

@@ -18,6 +18,7 @@ import com.richx.app.R
 import com.richx.app.RichXApp
 import com.richx.app.data.AppData
 import com.richx.app.data.Preset
+import com.richx.app.util.AppLog
 import com.richx.app.discord.DEFAULT_RICHX_APP_ID
 import com.richx.app.discord.DiscordManager
 import kotlinx.coroutines.CoroutineScope
@@ -89,14 +90,17 @@ class PresenceService : Service() {
         if (signature == lastSignature) return
         lastSignature = signature
         scope.launch {
+            AppLog.d("RPC", "preset='" + preset.name + "' large='" + preset.largeImage.take(160) + "' small='" + preset.smallImage.take(160) + "'")
             val appId = preset.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
                 ?: DEFAULT_RICHX_APP_ID
             val effective = preset.copy(appId = appId)
             val resolved = withContext(Dispatchers.IO) {
                 app.discord.resolvePresetAssets(effective, account.token, appId)
             }
+            AppLog.d("RPC", "resolvido large='" + resolved.largeImage.take(160) + "' small='" + resolved.smallImage.take(160) + "'")
             if (!snapshot.enabled) return@launch
             app.discord.apply(account, resolved, data.presenceStartedAt ?: System.currentTimeMillis())
+            AppLog.d("RPC", "presença enviada")
             warnIfImagesFailed(effective, resolved)
         }
     }
