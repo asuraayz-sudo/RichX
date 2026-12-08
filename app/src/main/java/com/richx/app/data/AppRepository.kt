@@ -98,4 +98,25 @@ class AppRepository(private val context: Context) {
     suspend fun setLightTheme(light: Boolean) = update { it.copy(lightTheme = light) }
 
     suspend fun setOnboarded(onboarded: Boolean) = update { it.copy(onboarded = onboarded) }
+
+    suspend fun importData(raw: String): AppData {
+        val decoded = json.decodeFromString<AppData>(raw)
+        val accounts = decoded.accounts.distinctBy { it.id }.filter { it.id.isNotBlank() }
+        val presets = decoded.presets.distinctBy { it.id }.filter { it.id.isNotBlank() }
+        val activeAccount = decoded.activeAccountId
+            ?.takeIf { id -> accounts.any { it.id == id } }
+            ?: accounts.firstOrNull()?.id
+        val activePreset = decoded.activePresetId
+            ?.takeIf { id -> presets.any { it.id == id } }
+        val imported = decoded.copy(
+            accounts = accounts,
+            presets = presets,
+            activeAccountId = activeAccount,
+            activePresetId = activePreset,
+            enabled = decoded.enabled && activeAccount != null && activePreset != null,
+            onboarded = true
+        )
+        context.richxStore.edit { prefs -> prefs[key] = json.encodeToString(imported) }
+        return imported
+    }
 }

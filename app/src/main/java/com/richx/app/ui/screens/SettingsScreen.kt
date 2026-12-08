@@ -1,5 +1,6 @@
 package com.richx.app.ui.screens
 
+import android.app.Activity
 import android.content.Intent
 import android.widget.Toast
 import android.net.Uri
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Person
@@ -86,7 +88,8 @@ fun SettingsScreen(
     onOpenDiscord: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenPresets: () -> Unit,
-    onOpenLogs: () -> Unit
+    onOpenLogs: () -> Unit,
+    onImportBackup: (String, (Result<com.richx.app.data.AppData>) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
     var showAbout by remember { mutableStateOf(false) }
@@ -131,6 +134,31 @@ fun SettingsScreen(
                 Toast.makeText(context, "Backup exportado", Toast.LENGTH_SHORT).show()
             }.onFailure {
                 Toast.makeText(context, it.message ?: "Falha ao exportar", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val raw = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Não foi possível ler o arquivo")
+            }
+            raw.onSuccess { text ->
+                onImportBackup(text) { result ->
+                    result.onSuccess { imported ->
+                        Toast.makeText(context, "Backup importado", Toast.LENGTH_SHORT).show()
+                        if (imported.lightTheme != data.lightTheme) {
+                            (context as? Activity)?.recreate()
+                        }
+                    }.onFailure {
+                        Toast.makeText(context, it.message ?: "Backup inválido", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "Falha ao abrir o arquivo", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -325,7 +353,7 @@ fun SettingsScreen(
 
         val rowFilter: (String) -> Boolean = { title -> query.isBlank() || title.contains(query, ignoreCase = true) }
 
-        if (rowFilter("Backup") || rowFilter("Exportar") || rowFilter("Sessão")) {
+        if (rowFilter("Backup") || rowFilter("Exportar") || rowFilter("Importar") || rowFilter("Sessão")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -342,6 +370,18 @@ fun SettingsScreen(
                         },
                         onClick = {
                             backupLauncher.launch("RichX-data-${Calendar.getInstance().get(Calendar.YEAR)}.backup")
+                        }
+                    )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.StrokeStrong.copy(alpha = 0.55f)))
+                    InfoRow(
+                        icon = Icons.Filled.Edit,
+                        title = "Importar backup",
+                        subtitle = "Restaurar presets, contas e ajustes",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = {
+                            importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
                         }
                     )
                 }

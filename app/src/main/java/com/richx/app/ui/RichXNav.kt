@@ -164,7 +164,8 @@ fun RichXRoot() {
                     onOpenDiscord = { navController.navigate("discord") },
                     onOpenAccounts = { navController.navigate("accounts") },
                     onOpenPresets = { navController.navigate("presets") },
-                    onOpenLogs = { navController.navigate("logs") }
+                    onOpenLogs = { navController.navigate("logs") },
+                    onImportBackup = viewModel::importBackup
                 )
             }
 
