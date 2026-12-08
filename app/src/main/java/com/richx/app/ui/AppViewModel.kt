@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.richx.app.RichXApp
-import com.richx.app.data.AppData
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
 import com.richx.app.data.Preset
