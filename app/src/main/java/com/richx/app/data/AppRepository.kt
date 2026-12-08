@@ -1,14 +1,24 @@
 package com.richx.app.data
 
 import android.content.Context
+import android.net.Uri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.OutputStream
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 private val Context.richxStore by preferencesDataStore(name = "richx_store")
 
@@ -99,8 +109,105 @@ class AppRepository(private val context: Context) {
 
     suspend fun setOnboarded(onboarded: Boolean) = update { it.copy(onboarded = onboarded) }
 
-    suspend fun importData(raw: String): AppData {
-        val decoded = json.decodeFromString<AppData>(raw)
+    suspend fun exportBackup(uri: Uri, data: AppData): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val mediaDir = File(context.filesDir, "media").canonicalFile
+            val included = LinkedHashMap<String, File>()
+
+            fun bundle(value: String): String {
+                val path = when {
+                    value.startsWith("file://") -> Uri.parse(value).path
+                    value.startsWith("/") -> value
+                    else -> null
+                } ?: return value
+                val file = File(path).canonicalFile
+                if (file.parentFile != mediaDir || !file.isFile) return value
+                included[file.name] = file
+                return "richx-media:${file.name}"
+            }
+
+            val bundled = data.copy(
+                presets = data.presets.map {
+                    it.copy(
+                        largeImage = bundle(it.largeImage),
+                        smallImage = bundle(it.smallImage),
+                        cardImageUrl = bundle(it.cardImageUrl)
+                    )
+                }
+            )
+            context.contentResolver.openOutputStream(uri)?.use { output: OutputStream ->
+                ZipOutputStream(output).use { zip ->
+                    zip.putNextEntry(ZipEntry("data.json"))
+                    zip.write(json.encodeToString(bundled).toByteArray())
+                    zip.closeEntry()
+                    included.forEach { (name, file) ->
+                        zip.putNextEntry(ZipEntry("media/$name"))
+                        file.inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                }
+            } ?: error("Não foi possível abrir o arquivo")
+        }
+    }
+
+    suspend fun importBackup(uri: Uri): AppData = withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: error("Não foi possível ler o arquivo")
+        val decoded = if (bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+            readZipBackup(bytes)
+        } else {
+            json.decodeFromString<AppData>(bytes.toString(Charsets.UTF_8))
+        }
+        val normalized = normalize(decoded)
+        context.richxStore.edit { prefs -> prefs[key] = json.encodeToString(normalized) }
+        normalized
+    }
+
+    private fun readZipBackup(bytes: ByteArray): AppData {
+        val mediaDir = File(context.filesDir, "media").apply { mkdirs() }
+        val media = mutableMapOf<String, File>()
+        var dataJson: String? = null
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                when {
+                    entry.name == "data.json" && !entry.isDirectory -> {
+                        dataJson = zip.readBytes().toString(Charsets.UTF_8)
+                    }
+                    entry.name.startsWith("media/") && !entry.isDirectory -> {
+                        val name = File(entry.name).name
+                        if (name.isNotBlank()) {
+                            val ext = name.substringAfterLast('.', "bin").take(8)
+                            val target = File(mediaDir, "${UUID.randomUUID()}.$ext")
+                            target.outputStream().use { zip.copyTo(it) }
+                            media[name] = target
+                        }
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+        val jsonText = dataJson ?: error("Backup sem data.json")
+        val decoded = json.decodeFromString<AppData>(jsonText)
+
+        fun restore(value: String): String {
+            if (!value.startsWith("richx-media:")) return value
+            val file = media[value.removePrefix("richx-media:")] ?: return ""
+            return Uri.fromFile(file).toString()
+        }
+
+        return decoded.copy(
+            presets = decoded.presets.map {
+                it.copy(
+                    largeImage = restore(it.largeImage),
+                    smallImage = restore(it.smallImage),
+                    cardImageUrl = restore(it.cardImageUrl)
+                )
+            }
+        )
+    }
+
+    private fun normalize(decoded: AppData): AppData {
         val accounts = decoded.accounts.distinctBy { it.id }.filter { it.id.isNotBlank() }
         val presets = decoded.presets.distinctBy { it.id }.filter { it.id.isNotBlank() }
         val activeAccount = decoded.activeAccountId
@@ -108,7 +215,7 @@ class AppRepository(private val context: Context) {
             ?: accounts.firstOrNull()?.id
         val activePreset = decoded.activePresetId
             ?.takeIf { id -> presets.any { it.id == id } }
-        val imported = decoded.copy(
+        return decoded.copy(
             accounts = accounts,
             presets = presets,
             activeAccountId = activeAccount,
@@ -116,7 +223,5 @@ class AppRepository(private val context: Context) {
             enabled = decoded.enabled && activeAccount != null && activePreset != null,
             onboarded = true
         )
-        context.richxStore.edit { prefs -> prefs[key] = json.encodeToString(imported) }
-        return imported
     }
 }

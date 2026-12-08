@@ -66,12 +66,10 @@ fun RichXRoot() {
     if (!data.onboarded && data.accounts.isEmpty() && data.presets.isEmpty()) {
         WelcomeScreen(
             initialLight = data.lightTheme,
-            tilt3d = data.tilt3d,
             onTheme = { light ->
                 viewModel.setLightTheme(light)
                 (context as? Activity)?.recreate()
             },
-            onTilt = viewModel::setTilt,
             onAddAccount = viewModel::addAccount,
             onFinish = viewModel::completeOnboarding
         )
@@ -165,6 +163,7 @@ fun RichXRoot() {
                     onOpenAccounts = { navController.navigate("accounts") },
                     onOpenPresets = { navController.navigate("presets") },
                     onOpenLogs = { navController.navigate("logs") },
+                    onExportBackup = viewModel::exportBackup,
                     onImportBackup = viewModel::importBackup
                 )
             }

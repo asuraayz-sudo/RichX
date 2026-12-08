@@ -1,6 +1,7 @@
 package com.richx.app.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.richx.app.RichXApp
@@ -176,9 +177,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setOnboarded(true) }
     }
 
-    fun importBackup(raw: String, onResult: (Result<AppData>) -> Unit) {
+    fun exportBackup(uri: Uri, onResult: (Result<Unit>) -> Unit) {
         viewModelScope.launch {
-            val result = runCatching { repository.importData(raw) }
+            onResult(repository.exportBackup(uri, data.value))
+        }
+    }
+
+    fun importBackup(uri: Uri, onResult: (Result<AppData>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { repository.importBackup(uri) }
             result.onSuccess { imported ->
                 Appearance.setLight(getApplication(), imported.lightTheme)
                 if (imported.enabled) PresenceService.start(getApplication())

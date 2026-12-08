@@ -77,8 +77,6 @@ import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.util.Calendar
 
 @Composable
@@ -89,7 +87,8 @@ fun SettingsScreen(
     onOpenAccounts: () -> Unit,
     onOpenPresets: () -> Unit,
     onOpenLogs: () -> Unit,
-    onImportBackup: (String, (Result<com.richx.app.data.AppData>) -> Unit) -> Unit
+    onExportBackup: (android.net.Uri, (Result<Unit>) -> Unit) -> Unit,
+    onImportBackup: (android.net.Uri, (Result<AppData>) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
     var showAbout by remember { mutableStateOf(false) }
@@ -119,21 +118,16 @@ fun SettingsScreen(
         )
     }
 
-    val backupJson = remember(data) {
-        Json { encodeDefaults = true; prettyPrint = true }.encodeToString(data)
-    }
     val backupLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
+        ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    output.write(backupJson.toByteArray())
-                } ?: error("Não foi possível abrir o arquivo")
-            }.onSuccess {
-                Toast.makeText(context, "Backup exportado", Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Toast.makeText(context, it.message ?: "Falha ao exportar", Toast.LENGTH_SHORT).show()
+            onExportBackup(uri) { result ->
+                result.onSuccess {
+                    Toast.makeText(context, "Backup exportado", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "Falha ao exportar", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -142,23 +136,15 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            val raw = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Não foi possível ler o arquivo")
-            }
-            raw.onSuccess { text ->
-                onImportBackup(text) { result ->
-                    result.onSuccess { imported ->
-                        Toast.makeText(context, "Backup importado", Toast.LENGTH_SHORT).show()
-                        if (imported.lightTheme != data.lightTheme) {
-                            (context as? Activity)?.recreate()
-                        }
-                    }.onFailure {
-                        Toast.makeText(context, it.message ?: "Backup inválido", Toast.LENGTH_SHORT).show()
+            onImportBackup(uri) { result ->
+                result.onSuccess { imported ->
+                    Toast.makeText(context, "Backup importado", Toast.LENGTH_SHORT).show()
+                    if (imported.lightTheme != data.lightTheme) {
+                        (context as? Activity)?.recreate()
                     }
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "Backup inválido", Toast.LENGTH_SHORT).show()
                 }
-            }.onFailure {
-                Toast.makeText(context, it.message ?: "Falha ao abrir o arquivo", Toast.LENGTH_SHORT).show()
             }
         }
     }

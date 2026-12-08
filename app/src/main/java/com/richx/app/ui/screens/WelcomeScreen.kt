@@ -82,9 +82,7 @@ private const val STEP_COUNT = 4
 @Composable
 fun WelcomeScreen(
     initialLight: Boolean,
-    tilt3d: Boolean,
     onTheme: (Boolean) -> Unit,
-    onTilt: (Boolean) -> Unit,
     onAddAccount: (String, (Result<Account>) -> Unit) -> Unit,
     onFinish: () -> Unit
 ) {
@@ -164,12 +162,10 @@ fun WelcomeScreen(
                         2 -> AccountStep(onAddAccount = onAddAccount)
                         else -> ThemeStep(
                             light = selectedLight,
-                            tilt3d = tilt3d,
                             onTheme = { light ->
                                 selectedLight = light
                                 onTheme(light)
-                            },
-                            onTilt = onTilt
+                            }
                         )
                     }
                 }
@@ -191,81 +187,26 @@ fun WelcomeScreen(
 @Composable
 private fun MinimalBackdrop() {
     DottedBackground(Modifier.fillMaxSize())
-    val transition = rememberInfiniteTransition(label = "backdrop")
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(22000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "drift"
-    )
-    Canvas(Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val center = Offset(w * (0.20f + drift * 0.06f), h * 0.16f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(RichXColors.TextPrimary.copy(alpha = 0.045f), Color.Transparent),
-                center = center,
-                radius = w * 0.9f
-            ),
-            radius = w * 0.9f,
-            center = center
-        )
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.Transparent,
-                0.55f to Color.Transparent,
-                1f to RichXColors.Bg.copy(alpha = 0.96f)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.6f to Color.Transparent,
+                    1f to RichXColors.Bg.copy(alpha = 0.96f)
+                )
             )
-        )
-    }
+    )
 }
 
 @Composable
 private fun WelcomeStep() {
-    val transition = rememberInfiniteTransition(label = "hero")
-    val pulse by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.055f,
-        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse"
-    )
-    val halo by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Reverse),
-        label = "halo"
-    )
-
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(18.dp))
     MonoLabel("SUA PRESENÇA • SEU JEITO", color = RichXColors.TextSecondary, fontSize = 10)
-    Spacer(Modifier.height(22.dp))
-    Box(Modifier.fillMaxWidth().height(184.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(184.dp)) {
-            drawCircle(
-                color = RichXColors.TextPrimary.copy(alpha = 0.035f * halo),
-                radius = size.minDimension * 0.5f
-            )
-            drawCircle(
-                color = RichXColors.TextPrimary.copy(alpha = 0.08f * halo),
-                radius = size.minDimension * 0.5f,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
-            )
-            drawCircle(
-                color = RichXColors.TextPrimary.copy(alpha = 0.05f),
-                radius = size.minDimension * 0.38f,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
-            )
-        }
-        RichXLogo(
-            size = 86.dp,
-            modifier = Modifier.graphicsLayer {
-                scaleX = pulse
-                scaleY = pulse
-            }
-        )
-    }
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(28.dp))
+    RichXLogo(size = 76.dp)
+    Spacer(Modifier.height(30.dp))
     Text(
         "Sua presença,\ndo seu jeito.",
         color = RichXColors.TextPrimary,
@@ -281,18 +222,11 @@ private fun WelcomeStep() {
         fontSize = 15.sp,
         lineHeight = 22.sp
     )
-    Spacer(Modifier.height(18.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MiniTag("PRESETS")
-        MiniTag("CONTAS")
-        MiniTag("DISCORD RPC")
-    }
 }
 
 @Composable
 private fun PermissionStep(granted: Boolean, onRequest: () -> Unit) {
     StepHeader(
-        icon = Icons.Filled.Info,
         label = "PASSO 01",
         title = "Deixe o RichX avisar.",
         body = "Uma notificação discreta mantém sua presença viva em segundo plano, mesmo com o app fechado."
@@ -347,7 +281,6 @@ private fun AccountStep(onAddAccount: (String, (Result<Account>) -> Unit) -> Uni
     var connected by rememberSaveable { mutableStateOf(false) }
 
     StepHeader(
-        icon = Icons.Filled.Person,
         label = "PASSO 02",
         title = "Conecte sua conta.",
         body = "Cole o token da sua conta Discord. Ele fica só neste aparelho e nunca passa pelos nossos servidores."
@@ -402,12 +335,9 @@ private fun AccountStep(onAddAccount: (String, (Result<Account>) -> Unit) -> Uni
 @Composable
 private fun ThemeStep(
     light: Boolean,
-    tilt3d: Boolean,
-    onTheme: (Boolean) -> Unit,
-    onTilt: (Boolean) -> Unit
+    onTheme: (Boolean) -> Unit
 ) {
     StepHeader(
-        icon = Icons.Filled.Settings,
         label = "PASSO 03",
         title = "Escolha seu clima.",
         body = "Um tema, cartões com profundidade e o mesmo cuidado em cada detalhe."
@@ -427,15 +357,6 @@ private fun ThemeStep(
             modifier = Modifier.weight(1f),
             onClick = { onTheme(true) }
         )
-    }
-    GlassCard(Modifier.fillMaxWidth(), color = RichXColors.Surface) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Cartões 3D", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text("Inclinação suave ao tocar", color = RichXColors.TextSecondary, fontSize = 12.sp)
-            }
-            RichSwitch(tilt3d, onTilt)
-        }
     }
 }
 
@@ -482,18 +403,9 @@ private fun ThemePreview(
 }
 
 @Composable
-private fun StepHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, title: String, body: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(46.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = RichXColors.TextPrimary, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        MonoLabel(label, color = RichXColors.TextTertiary, fontSize = 9)
-    }
-    Spacer(Modifier.height(6.dp))
+private fun StepHeader(label: String, title: String, body: String) {
+    MonoLabel(label, color = RichXColors.TextTertiary, fontSize = 9)
+    Spacer(Modifier.height(10.dp))
     Text(
         title,
         color = RichXColors.TextPrimary,
@@ -506,17 +418,6 @@ private fun StepHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     Spacer(Modifier.height(4.dp))
 }
 
-@Composable
-private fun MiniTag(text: String) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(RichXColors.TextPrimary.copy(alpha = 0.06f))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        MonoLabel(text, color = RichXColors.TextSecondary, fontSize = 8)
-    }
-}
 
 @Composable
 private fun ProgressDots(step: Int) {
