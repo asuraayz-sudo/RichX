@@ -33,6 +33,7 @@ import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
 @Composable
@@ -42,21 +43,24 @@ fun AppearanceScreen(
     onTheme: (Boolean) -> Unit,
     onTilt: (Boolean) -> Unit
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(RichXColors.Bg)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-    ) {
-        Spacer(Modifier.height(12.dp))
+    val scrollState = rememberScrollState()
+    val headerCollapse = rememberHeaderCollapse(scrollState)
+
+    Column(Modifier.fillMaxSize().background(RichXColors.Bg).statusBarsPadding()) {
         ScreenHeader(
             title = "Aparência",
             subtitle = "Tema e efeitos visuais do RichX",
-            onBack = onBack
+            onBack = onBack,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
+            collapse = headerCollapse
         )
-        Spacer(Modifier.height(30.dp))
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 24.dp)
+        ) {
+            Spacer(Modifier.height(20.dp))
 
         MonoLabel("TEMA", color = RichXColors.TextTertiary)
         Spacer(Modifier.height(12.dp))
@@ -179,5 +183,6 @@ private fun ThemeOption(
                 )
             }
         }
+    }
     }
 }

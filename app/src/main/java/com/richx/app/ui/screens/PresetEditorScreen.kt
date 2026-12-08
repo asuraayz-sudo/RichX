@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,6 +54,7 @@ import com.richx.app.ui.components.PrimaryButton
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
 import coil.compose.AsyncImage
@@ -137,19 +139,24 @@ fun PresetEditorScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            ScreenHeader(
-                title = if (existing == null) "Novo preset" else "Editar preset",
-                subtitle = "Molde seu cartão de presença",
-                onBack = onBack
-            )
-        }
+    val listState = rememberLazyListState()
+    val headerCollapse = rememberHeaderCollapse(listState)
 
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(
+            title = if (existing == null) "Novo preset" else "Editar preset",
+            subtitle = "Molde seu cartão de presença",
+            onBack = onBack,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
+            collapse = headerCollapse
+        )
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         item {
             PresetCard(
                 preset = draft,
@@ -381,5 +388,6 @@ private fun FieldGroup(title: String, content: @Composable () -> Unit) {
         ) {
             content()
         }
+    }
     }
 }

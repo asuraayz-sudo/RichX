@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +46,7 @@ import com.richx.app.ui.components.PresetCard
 import com.richx.app.ui.components.RichSearchField
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 
@@ -66,56 +68,57 @@ fun PresetsScreen(
             preset.customStatusText.contains(query, ignoreCase = true)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Box(Modifier.reveal(0)) {
-            ScreenHeader(
-                title = "Presets",
-                subtitle = "${data.presets.size} cartões • ${if (data.enabled) "presença ativa" else "presença parada"}",
-                trailing = {
-                    Box(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(RichXColors.TextPrimary)
-                            .pressable(onClick = onNew)
-                            .padding(horizontal = 16.dp, vertical = 9.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.Bg, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Novo", color = RichXColors.Bg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
+    val listState = rememberLazyListState()
+    val headerCollapse = rememberHeaderCollapse(listState)
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(
+            title = "Presets",
+            subtitle = "${data.presets.size} cartões • ${if (data.enabled) "presença ativa" else "presença parada"}",
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            collapse = headerCollapse,
+            trailing = {
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(RichXColors.TextPrimary)
+                        .pressable(onClick = onNew)
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.Bg, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Novo", color = RichXColors.Bg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
+            }
+        )
+
+        Row(
+            Modifier
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(RichXColors.Card)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = RichXColors.TextTertiary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            RichSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Pesquisar presets",
+                modifier = Modifier.weight(1f)
             )
-            }
         }
 
-        item {
-            Row(
-                Modifier
-                    .reveal(1)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(RichXColors.Card)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = RichXColors.TextTertiary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                RichSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = "Pesquisar presets",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         when {
             data.presets.isEmpty() -> item {
                 EmptyState(
@@ -185,5 +188,6 @@ fun PresetsScreen(
                 }
             }
         }
+    }
     }
 }

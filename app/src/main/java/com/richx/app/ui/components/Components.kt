@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -19,6 +20,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -350,35 +353,62 @@ fun ScreenHeader(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
-    trailing: (@Composable RowScope.() -> Unit)? = null
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    collapse: Float = 0f
 ) {
-    Column(Modifier.fillMaxWidth().reveal(0)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                CircleIconButton(Icons.Filled.ArrowBack, onBack)
-            } else {
-                RichXLogo(size = 42.dp)
+    val c = collapse.coerceIn(0f, 1f)
+    val logoSize = 42.dp - 6.dp * c
+    val blockHeight = (if (subtitle.isNullOrBlank()) 72.dp else 108.dp) * (1f - c)
+    Column(modifier.fillMaxWidth().reveal(0)) {
+        Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    CircleIconButton(Icons.Filled.ArrowBack, onBack)
+                } else {
+                    RichXLogo(size = logoSize)
+                }
+                Spacer(Modifier.weight(1f))
+                trailing?.invoke(this)
             }
-            Spacer(Modifier.weight(1f))
-            trailing?.invoke(this)
-        }
-        Spacer(Modifier.height(26.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.displayLarge,
-            color = RichXColors.TextPrimary
-        )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = RichXColors.TextSecondary
+                text = title,
+                modifier = Modifier.align(Alignment.Center).alpha(c).padding(horizontal = 64.dp),
+                color = RichXColors.TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(blockHeight)
+                .clipToBounds()
+        ) {
+            Spacer(Modifier.height(26.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.displayLarge,
+                color = RichXColors.TextPrimary,
+                modifier = Modifier.graphicsLayer {
+                    alpha = 1f - c
+                    translationY = -18.dp.toPx() * c
+                }
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = RichXColors.TextSecondary,
+                    modifier = Modifier.alpha(1f - c)
+                )
+            }
         }
     }
 }
-
 @Composable
 fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -736,47 +766,71 @@ fun RichXBottomBar(
             .height(66.dp)
             .clip(RoundedCornerShape(33.dp))
             .background(RichXColors.Surface.copy(alpha = 0.88f))
-            .border(1.dp, RichXColors.StrokeStrong, RoundedCornerShape(33.dp))
-            .padding(horizontal = 9.dp),
+            .border(1.dp, RichXColors.StrokeStrong, RoundedCornerShape(33.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        items.forEach { item ->
-            val active = currentRoute == item.route
-            val bg by animateColorAsState(
-                targetValue = if (active) RichXColors.SurfaceSoft else Color.Transparent,
-                animationSpec = tween(260),
-                label = "navBg"
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 9.dp)) {
+            val activeIndex = items.indexOfFirst { it.route == currentRoute }
+            val itemWidth = maxWidth / items.size.toFloat()
+            val indicatorOffset by animateDpAsState(
+                targetValue = itemWidth * activeIndex.coerceAtLeast(0).toFloat(),
+                animationSpec = spring(
+                    dampingRatio = 0.72f,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "navIndicator"
             )
-            val tint by animateColorAsState(
-                targetValue = if (active) RichXColors.TextPrimary else RichXColors.TextTertiary,
-                animationSpec = tween(260),
-                label = "navTint"
-            )
-            val iconScale by animateFloatAsState(
-                targetValue = if (active) 1.08f else 1f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                label = "navScale"
+            val indicatorAlpha by animateFloatAsState(
+                targetValue = if (activeIndex >= 0) 1f else 0f,
+                animationSpec = tween(220),
+                label = "navIndicatorAlpha"
             )
             Box(
                 Modifier
-                    .weight(1f)
+                    .align(Alignment.CenterStart)
+                    .offset(x = indicatorOffset)
+                    .width(itemWidth)
                     .height(48.dp)
+                    .graphicsLayer { alpha = indicatorAlpha }
                     .clip(RoundedCornerShape(20.dp))
-                    .pressable { onNavigate(item.route) }
-                    .background(bg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    item.icon,
-                    contentDescription = item.label,
-                    tint = tint,
-                    modifier = Modifier
-                        .size(25.dp)
-                        .graphicsLayer {
-                            scaleX = iconScale
-                            scaleY = iconScale
-                        }
-                )
+                    .background(RichXColors.TextPrimary)
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                items.forEach { item ->
+                    val active = currentRoute == item.route
+                    val tint by animateColorAsState(
+                        targetValue = if (active) RichXColors.Bg else RichXColors.TextTertiary,
+                        animationSpec = tween(260),
+                        label = "navTint"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (active) 1.06f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "navScale"
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .pressable { onNavigate(item.route) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            item.icon,
+                            contentDescription = item.label,
+                            tint = tint,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                        )
+                    }
+                }
             }
         }
     }

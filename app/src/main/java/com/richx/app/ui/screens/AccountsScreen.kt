@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -60,6 +61,8 @@ import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
 @Composable
@@ -370,33 +373,38 @@ fun AccountsScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            ScreenHeader(
-                title = "Contas",
-                subtitle = "Várias contas conectadas, uma presença por vez",
-                trailing = {
-                    Box(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(RichXColors.TextPrimary)
-                            .clickable { showAdd = true }
-                            .padding(horizontal = 16.dp, vertical = 9.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.Bg, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Conta", color = RichXColors.Bg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
+    val listState = rememberLazyListState()
+    val headerCollapse = rememberHeaderCollapse(listState)
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(
+            title = "Contas",
+            subtitle = "Várias contas conectadas, uma presença por vez",
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            collapse = headerCollapse,
+            trailing = {
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(RichXColors.TextPrimary)
+                        .pressable { showAdd = true }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = RichXColors.Bg, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Conta", color = RichXColors.Bg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            )
-        }
+            }
+        )
 
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         if (data.accounts.isEmpty()) {
             item {
                 EmptyState(
@@ -565,5 +573,6 @@ fun AccountsScreen(
                 )
             }
         }
+    }
     }
 }

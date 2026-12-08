@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,6 +54,7 @@ import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
 @Composable
@@ -95,19 +97,24 @@ fun DiscordScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        item {
-            ScreenHeader(
-                title = "Discord",
-                subtitle = "Presença avançada no seu perfil",
-                onBack = onBack
-            )
-        }
+    val listState = rememberLazyListState()
+    val headerCollapse = rememberHeaderCollapse(listState)
 
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(
+            title = "Discord",
+            subtitle = "Presença avançada no seu perfil",
+            onBack = onBack,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            collapse = headerCollapse
+        )
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
         item {
             GlassCard(
                 Modifier.fillMaxWidth(),
@@ -373,5 +380,6 @@ fun DiscordScreen(
                 )
             }
         }
+    }
     }
 }

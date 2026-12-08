@@ -33,8 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.richx.app.data.Account
 import com.richx.app.data.AppData
 import com.richx.app.discord.DiscordManager
 import com.richx.app.ui.components.ChevronDown
@@ -55,6 +58,7 @@ import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.motion.ArtworkBackdrop
 import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
@@ -105,61 +109,24 @@ fun HomeScreen(
             )
         }
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().statusBarsPadding(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 220.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth().reveal(0), verticalAlignment = Alignment.CenterVertically) {
-                    RichXLogo(size = 44.dp)
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(RichXColors.SurfaceSoft)
-                            .pressable(onClick = onOpenAccounts),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (account != null) {
-                            AsyncImage(
-                                model = account.avatarUrl,
-                                contentDescription = "Conta",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.matchParentSize()
-                            )
-                        } else {
-                            Icon(
-                                Icons.Filled.Person,
-                                contentDescription = null,
-                                tint = RichXColors.TextSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Bom ver você, ${account?.displayName ?: "visitante"}!",
-                    modifier = Modifier.reveal(1),
-                    color = RichXColors.TextPrimary,
-                    fontSize = 34.sp,
-                    lineHeight = 39.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1.3).sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            item {
-                IdentityCard(
-                    account = account,
-                    modifier = Modifier.reveal(2),
+        val headerCollapse = rememberHeaderCollapse(listState)
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            HomeHeader(
+                account = account,
+                collapse = headerCollapse,
+                onOpenAccounts = onOpenAccounts,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
+            )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 220.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                item {
+                    IdentityCard(
+                        account = account,
+                    modifier = Modifier.reveal(0),
                     tiltEnabled = data.tilt3d,
                     onClick = onOpenAccounts
                 )
@@ -312,6 +279,83 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeader(
+    account: Account?,
+    collapse: Float,
+    onOpenAccounts: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = collapse.coerceIn(0f, 1f)
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().reveal(0),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RichXLogo(size = 44.dp - 6.dp * c)
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(RichXColors.SurfaceSoft)
+                        .pressable(onClick = onOpenAccounts),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (account != null) {
+                        AsyncImage(
+                            model = account.avatarUrl,
+                            contentDescription = "Conta",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    } else {
+                        Icon(
+                            Icons.Filled.Person,
+                            contentDescription = null,
+                            tint = RichXColors.TextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "Início",
+                modifier = Modifier.align(Alignment.Center).alpha(c).padding(horizontal = 64.dp),
+                color = RichXColors.TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(104.dp * (1f - c))
+                .clipToBounds()
+        ) {
+            Spacer(Modifier.height(26.dp))
+            Text(
+                text = "Bom ver você, ${account?.displayName ?: "visitante"}!",
+                color = RichXColors.TextPrimary,
+                fontSize = 34.sp,
+                lineHeight = 39.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1.3).sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer {
+                    alpha = 1f - c
+                    translationY = -16.dp.toPx() * c
+                }
+            )
         }
     }
 }

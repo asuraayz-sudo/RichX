@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,6 +60,7 @@ import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSearchField
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
 @Composable
@@ -98,61 +100,65 @@ fun SettingsScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            ScreenHeader(
-                title = "Configurações",
-                subtitle = null,
-                trailing = {
-                    val account = data.activeAccount
-                    Box(
-                        Modifier.size(42.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (account != null) {
-                            AsyncImage(
-                                model = account.avatarUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.matchParentSize()
-                            )
-                        } else {
-                            RichXLogo(size = 22.dp, color = RichXColors.TextSecondary)
-                        }
+    val listState = rememberLazyListState()
+    val headerCollapse = rememberHeaderCollapse(listState)
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(
+            title = "Configurações",
+            subtitle = null,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            collapse = headerCollapse,
+            trailing = {
+                val account = data.activeAccount
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (account != null) {
+                        AsyncImage(
+                            model = account.avatarUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    } else {
+                        RichXLogo(size = 22.dp, color = RichXColors.TextSecondary)
                     }
                 }
+            }
+        )
+
+        Row(
+            Modifier
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(RichXColors.Card)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Search,
+                contentDescription = null,
+                tint = RichXColors.TextTertiary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            RichSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Pesquisar configurações",
+                modifier = Modifier.weight(1f)
             )
         }
 
-        item {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(RichXColors.Card)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = RichXColors.TextTertiary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                RichSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = "Pesquisar configurações",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         item {
             Spacer(Modifier.height(2.dp))
             GlassCard(
@@ -390,5 +396,6 @@ fun SettingsScreen(
                 MonoLabel("RICHX • ANDROID • 2026", color = RichXColors.TextTertiary, fontSize = 9)
             }
         }
+    }
     }
 }

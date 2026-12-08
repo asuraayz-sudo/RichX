@@ -23,7 +23,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +93,36 @@ fun Modifier.pressable(
             enabled = enabled,
             onClick = onClick
         )
+}
+
+
+@Composable
+fun rememberHeaderCollapse(state: LazyListState): Float {
+    val scrolled by remember {
+        derivedStateOf {
+            state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 2
+        }
+    }
+    val collapse by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "headerCollapse"
+    )
+    return collapse
+}
+
+
+@Composable
+fun rememberHeaderCollapse(state: ScrollState): Float {
+    val scrolled by remember {
+        derivedStateOf { state.value > 2 }
+    }
+    val collapse by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "headerCollapse"
+    )
+    return collapse
 }
 
 @Composable
