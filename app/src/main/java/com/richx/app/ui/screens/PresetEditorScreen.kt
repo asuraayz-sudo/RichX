@@ -319,6 +319,7 @@ fun PresetEditorScreen(
         }
     }
 }
+}
 
 @Composable
 private fun ActivityTypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
