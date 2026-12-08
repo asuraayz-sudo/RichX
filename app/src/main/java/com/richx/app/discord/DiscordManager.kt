@@ -129,13 +129,29 @@ class DiscordManager {
     }
 
     fun stop() {
+        val socket = webSocket
+        if (socket != null) {
+            val clear = buildJsonObject {
+                put("op", OP_PRESENCE_UPDATE)
+                putJsonObject("d") {
+                    put("status", "online")
+                    put("since", 0)
+                    put("afk", false)
+                    putJsonArray("activities") { }
+                }
+            }.toString()
+            runCatching { socket.send(clear) }
+            scope.launch {
+                delay(700)
+                runCatching { socket.close(1000, "RichX disconnected") }
+            }
+        }
         running = false
         generation++
         reconnectJob?.cancel()
         reconnectJob = null
         heartbeatJob?.cancel()
         heartbeatJob = null
-        webSocket?.close(1000, "RichX disconnected")
         webSocket = null
         token = null
         activities = emptyList()

@@ -372,7 +372,6 @@ fun SettingsScreen(
                             backupLauncher.launch("RichX-data-${Calendar.getInstance().get(Calendar.YEAR)}.backup")
                         }
                     )
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(RichXColors.StrokeStrong.copy(alpha = 0.55f)))
                     InfoRow(
                         icon = Icons.Filled.Edit,
                         title = "Importar backup",
