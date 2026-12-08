@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +36,7 @@ import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.motion.frostSource
 import com.richx.app.ui.motion.FrostedHeader
 import com.richx.app.ui.motion.rememberFrostedState
+import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
@@ -50,8 +50,9 @@ fun AppearanceScreen(
     val scrollState = rememberScrollState()
     val headerCollapse = rememberHeaderCollapse(scrollState)
     val hazeState = rememberFrostedState()
+    val topInset = statusBarInset()
 
-    Box(Modifier.fillMaxSize().background(RichXColors.Bg).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(RichXColors.Bg)) {
         FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
         ScreenHeader(
             title = "Aparência",
@@ -69,7 +70,7 @@ fun AppearanceScreen(
                 .frostSource(hazeState)
                 .padding(horizontal = 24.dp)
         ) {
-            Spacer(Modifier.height(175.dp))
+            Spacer(Modifier.height(175.dp + topInset))
 
         MonoLabel("TEMA", color = RichXColors.TextTertiary)
         Spacer(Modifier.height(12.dp))

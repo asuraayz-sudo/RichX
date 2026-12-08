@@ -25,7 +25,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
@@ -54,6 +59,7 @@ import com.richx.app.ui.theme.RichXColors
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -113,6 +119,10 @@ fun Modifier.pressable(
 @Composable
 fun rememberFrostedState(): HazeState = remember { HazeState() }
 
+@Composable
+fun statusBarInset(): Dp =
+    WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
 
 @Composable
 fun Modifier.frostSource(state: HazeState): Modifier = hazeSource(state)
@@ -136,13 +146,15 @@ fun FrostedHeader(
                         noiseFactor = 0f
                     )
                 ) {
+                    blurEnabled = true
+                    tints = listOf(HazeTint(RichXColors.Bg.copy(alpha = 0.14f)))
                     progressive = HazeProgressive.verticalGradient(
                         startIntensity = 1f,
                         endIntensity = 0f
                     )
                 }
         )
-        Column(Modifier.fillMaxWidth(), content = content)
+        Column(Modifier.fillMaxWidth().statusBarsPadding(), content = content)
     }
 }
 

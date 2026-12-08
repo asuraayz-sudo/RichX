@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -62,6 +61,7 @@ import com.richx.app.ui.motion.frostSource
 import com.richx.app.ui.motion.pressable
 import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
+import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
@@ -92,6 +92,7 @@ fun HomeScreen(
 
     Box(Modifier.fillMaxSize()) {
         val hazeState = rememberFrostedState()
+        val topInset = statusBarInset()
         val headerCollapse = rememberHeaderCollapse(listState)
         Box(Modifier.fillMaxSize().frostSource(hazeState)) {
             ArtworkBackdrop(activePreset?.artwork.orEmpty(), heroScroll)
@@ -117,8 +118,8 @@ fun HomeScreen(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().statusBarsPadding(),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 192.dp, bottom = 220.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 192.dp + topInset, bottom = 220.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 item {
@@ -280,7 +281,7 @@ fun HomeScreen(
             }
         }
 
-        FrostedHeader(hazeState, Modifier.statusBarsPadding().fillMaxWidth()) {
+        FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
             HomeHeader(
                 account = account,
                 collapse = headerCollapse,

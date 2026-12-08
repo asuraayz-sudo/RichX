@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -66,6 +65,7 @@ import com.richx.app.ui.motion.frostSource
 import com.richx.app.ui.motion.FrostedHeader
 import com.richx.app.ui.motion.pressable
 import com.richx.app.ui.motion.rememberFrostedState
+import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
@@ -380,8 +380,9 @@ fun AccountsScreen(
     val listState = rememberLazyListState()
     val headerCollapse = rememberHeaderCollapse(listState)
     val hazeState = rememberFrostedState()
+    val topInset = statusBarInset()
 
-    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(Modifier.fillMaxSize()) {
         FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
         ScreenHeader(
             title = "Contas",
@@ -410,7 +411,7 @@ fun AccountsScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().frostSource(hazeState),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 180.dp, bottom = 210.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 180.dp + topInset, bottom = 210.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         if (data.accounts.isEmpty()) {
