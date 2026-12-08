@@ -54,7 +54,7 @@ import com.richx.app.ui.components.RichSearchField
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.motion.pressable
 import com.richx.app.ui.motion.frostSource
-import com.richx.app.ui.motion.frosted
+import com.richx.app.ui.motion.FrostedHeader
 import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.motion.reveal
@@ -83,7 +83,7 @@ fun PresetsScreen(
     val hazeState = rememberFrostedState()
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.fillMaxWidth().zIndex(1f).frosted(hazeState)) {
+        FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
         ScreenHeader(
             title = "Presets",
             subtitle = "${data.presets.size} cartões • ${if (data.enabled) "presença ativa" else "presença parada"}",

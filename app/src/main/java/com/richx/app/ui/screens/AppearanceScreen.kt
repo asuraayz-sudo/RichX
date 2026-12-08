@@ -35,7 +35,7 @@ import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.motion.frostSource
-import com.richx.app.ui.motion.frosted
+import com.richx.app.ui.motion.FrostedHeader
 import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
@@ -52,7 +52,7 @@ fun AppearanceScreen(
     val hazeState = rememberFrostedState()
 
     Box(Modifier.fillMaxSize().background(RichXColors.Bg).statusBarsPadding()) {
-        Column(Modifier.fillMaxWidth().zIndex(1f).frosted(hazeState)) {
+        FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
         ScreenHeader(
             title = "Aparência",
             subtitle = "Tema e efeitos visuais do RichX",

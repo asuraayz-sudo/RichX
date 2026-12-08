@@ -22,6 +22,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
@@ -34,14 +37,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.richx.app.ui.components.DottedBackground
 import com.richx.app.ui.theme.RichXColors
@@ -111,15 +118,43 @@ fun rememberFrostedState(): HazeState = remember { HazeState() }
 fun Modifier.frostSource(state: HazeState): Modifier = hazeSource(state)
 
 @Composable
-fun Modifier.frosted(state: HazeState): Modifier = hazeEffect(
-    state = state,
-    style = HazeStyle(
-        backgroundColor = Color.Transparent,
-        tints = emptyList(),
-        blurRadius = 34.dp,
-        noiseFactor = 0f
-    )
-)
+fun FrostedHeader(
+    state: HazeState,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Box(modifier.zIndex(1f)) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .hazeEffect(
+                    state = state,
+                    style = HazeStyle(
+                        backgroundColor = Color.Transparent,
+                        tints = emptyList(),
+                        blurRadius = 34.dp,
+                        noiseFactor = 0f
+                    )
+                )
+                .drawWithContent {
+                    drawContent()
+                    val fade = 30.dp.toPx()
+                    val start = if (size.height <= 0f) 0f
+                    else ((size.height - fade) / size.height).coerceIn(0f, 1f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color.Black,
+                            start to Color.Black,
+                            1f to Color.Transparent
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
+        )
+        Column(Modifier.fillMaxWidth(), content = content)
+    }
+}
 
 @Composable
 fun rememberHeaderCollapse(state: LazyListState): Float {

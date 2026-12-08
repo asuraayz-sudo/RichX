@@ -56,7 +56,7 @@ import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.motion.frostSource
-import com.richx.app.ui.motion.frosted
+import com.richx.app.ui.motion.FrostedHeader
 import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
@@ -106,7 +106,7 @@ fun DiscordScreen(
     val hazeState = rememberFrostedState()
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.fillMaxWidth().zIndex(1f).frosted(hazeState)) {
+        FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
         ScreenHeader(
             title = "Discord",
             subtitle = "Presença avançada no seu perfil",

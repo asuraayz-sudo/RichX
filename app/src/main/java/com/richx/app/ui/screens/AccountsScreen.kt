@@ -63,7 +63,7 @@ import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.components.ScreenHeader
 import com.richx.app.ui.motion.frostSource
-import com.richx.app.ui.motion.frosted
+import com.richx.app.ui.motion.FrostedHeader
 import com.richx.app.ui.motion.pressable
 import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
@@ -382,7 +382,7 @@ fun AccountsScreen(
     val hazeState = rememberFrostedState()
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.fillMaxWidth().zIndex(1f).frosted(hazeState)) {
+        FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
         ScreenHeader(
             title = "Contas",
             subtitle = "Várias contas conectadas, uma presença por vez",
