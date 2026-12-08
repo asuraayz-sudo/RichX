@@ -97,8 +97,8 @@ fun PresetsScreen(
 
         item {
             Row(
-                Modifier.reveal(1)
                 Modifier
+                    .reveal(1)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
                     .background(RichXColors.Card)
