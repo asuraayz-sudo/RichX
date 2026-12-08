@@ -293,47 +293,44 @@ private fun HomeHeader(
 ) {
     val c = collapse.coerceIn(0f, 1f)
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth().reveal(0),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RichXLogo(size = 44.dp - 6.dp * c)
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(RichXColors.SurfaceSoft)
-                        .pressable(onClick = onOpenAccounts),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (account != null) {
-                        AsyncImage(
-                            model = account.avatarUrl,
-                            contentDescription = "Conta",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize()
-                        )
-                    } else {
-                        Icon(
-                            Icons.Filled.Person,
-                            contentDescription = null,
-                            tint = RichXColors.TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
+        Row(
+            Modifier.fillMaxWidth().reveal(0),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RichXLogo(size = 44.dp - 6.dp * c)
             Text(
                 text = "Início",
-                modifier = Modifier.align(Alignment.Center).alpha(c).padding(horizontal = 64.dp),
+                modifier = Modifier.weight(1f).alpha(c).padding(start = 12.dp, end = 8.dp),
                 color = RichXColors.TextPrimary,
-                fontSize = 18.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(RichXColors.SurfaceSoft)
+                    .pressable(onClick = onOpenAccounts),
+                contentAlignment = Alignment.Center
+            ) {
+                if (account != null) {
+                    AsyncImage(
+                        model = account.avatarUrl,
+                        contentDescription = "Conta",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.Person,
+                        contentDescription = null,
+                        tint = RichXColors.TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
         Column(
             Modifier

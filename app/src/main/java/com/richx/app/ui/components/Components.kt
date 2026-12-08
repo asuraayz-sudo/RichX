@@ -361,25 +361,22 @@ fun ScreenHeader(
     val logoSize = 42.dp - 6.dp * c
     val blockHeight = (if (subtitle.isNullOrBlank()) 72.dp else 108.dp) * (1f - c)
     Column(modifier.fillMaxWidth().reveal(0)) {
-        Box(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) {
-                    CircleIconButton(Icons.Filled.ArrowBack, onBack)
-                } else {
-                    RichXLogo(size = logoSize)
-                }
-                Spacer(Modifier.weight(1f))
-                trailing?.invoke(this)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                CircleIconButton(Icons.Filled.ArrowBack, onBack)
+            } else {
+                RichXLogo(size = logoSize)
             }
             Text(
                 text = title,
-                modifier = Modifier.align(Alignment.Center).alpha(c).padding(horizontal = 64.dp),
+                modifier = Modifier.weight(1f).alpha(c).padding(start = 12.dp, end = 8.dp),
                 color = RichXColors.TextPrimary,
-                fontSize = 18.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            trailing?.invoke(this)
         }
         Column(
             Modifier
@@ -793,13 +790,13 @@ fun RichXBottomBar(
                     .height(48.dp)
                     .graphicsLayer { alpha = indicatorAlpha }
                     .clip(RoundedCornerShape(20.dp))
-                    .background(RichXColors.TextPrimary)
+                    .background(RichXColors.SurfaceSoft)
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 items.forEach { item ->
                     val active = currentRoute == item.route
                     val tint by animateColorAsState(
-                        targetValue = if (active) RichXColors.Bg else RichXColors.TextTertiary,
+                        targetValue = if (active) RichXColors.TextPrimary else RichXColors.TextTertiary,
                         animationSpec = tween(260),
                         label = "navTint"
                     )
