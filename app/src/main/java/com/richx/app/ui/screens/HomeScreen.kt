@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +25,9 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +46,6 @@ import com.richx.app.data.AppData
 import com.richx.app.discord.DiscordManager
 import com.richx.app.ui.components.ChevronDown
 import com.richx.app.ui.components.DiscordBadge
-import com.richx.app.ui.components.DottedBackground
 import com.richx.app.ui.components.EmptyState
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.IdentityCard
@@ -50,6 +53,9 @@ import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.PresetCard
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichXLogo
+import com.richx.app.ui.motion.ArtworkBackdrop
+import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
 import kotlinx.coroutines.launch
@@ -71,9 +77,14 @@ fun HomeScreen(
     val activePreset = data.activePreset
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val heroScroll by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 520
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
-        DottedBackground()
+        ArtworkBackdrop(activePreset?.artwork.orEmpty(), heroScroll)
 
         Box(
             Modifier
@@ -101,7 +112,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().reveal(0), verticalAlignment = Alignment.CenterVertically) {
                     RichXLogo(size = 44.dp)
                     Spacer(Modifier.weight(1f))
                     Box(
@@ -109,7 +120,7 @@ fun HomeScreen(
                             .size(42.dp)
                             .clip(CircleShape)
                             .background(RichXColors.SurfaceSoft)
-                            .clickable(onClick = onOpenAccounts),
+                            .pressable(onClick = onOpenAccounts),
                         contentAlignment = Alignment.Center
                     ) {
                         if (account != null) {
@@ -134,6 +145,7 @@ fun HomeScreen(
             item {
                 Text(
                     text = "Bom ver você, ${account?.displayName ?: "visitante"}!",
+                    modifier = Modifier.reveal(1),
                     color = RichXColors.TextPrimary,
                     fontSize = 34.sp,
                     lineHeight = 39.sp,
@@ -147,6 +159,7 @@ fun HomeScreen(
             item {
                 IdentityCard(
                     account = account,
+                    modifier = Modifier.reveal(2),
                     tiltEnabled = data.tilt3d,
                     onClick = onOpenAccounts
                 )
@@ -162,7 +175,7 @@ fun HomeScreen(
 
             item {
                 GlassCard(
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDiscord),
+                    modifier = Modifier.fillMaxWidth().reveal(3).pressable(onClick = onOpenDiscord),
                     color = RichXColors.Card,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                     padding = PaddingValues(18.dp)
@@ -216,6 +229,7 @@ fun HomeScreen(
                 item {
                     PresetCard(
                         preset = activePreset,
+                        modifier = Modifier.reveal(4),
                         isActive = data.enabled,
                         tiltEnabled = data.tilt3d,
                         onOpen = { onOpenEditor(activePreset.id) },
@@ -232,7 +246,7 @@ fun HomeScreen(
                                 Modifier
                                     .clip(CircleShape)
                                     .background(RichXColors.TextPrimary)
-                                    .clickable(onClick = onNewPreset)
+                                    .pressable(onClick = onNewPreset)
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -265,7 +279,7 @@ fun HomeScreen(
                                 Modifier
                                     .clip(CircleShape)
                                     .background(RichXColors.TextPrimary)
-                                    .clickable(onClick = onNewPreset)
+                                    .pressable(onClick = onNewPreset)
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -275,9 +289,10 @@ fun HomeScreen(
                     )
                 }
             } else {
-                items(data.presets.take(2), key = { it.id }) { preset ->
+                itemsIndexed(data.presets.take(2), key = { _, p -> p.id }) { index, preset ->
                     PresetCard(
                         preset = preset,
+                        modifier = Modifier.reveal(index + 5),
                         isActive = data.enabled && preset.id == data.activePresetId,
                         tiltEnabled = data.tilt3d,
                         onOpen = { onOpenEditor(preset.id) },

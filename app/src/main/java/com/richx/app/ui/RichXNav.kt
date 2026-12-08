@@ -1,6 +1,15 @@
 package com.richx.app.ui
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.richx.app.ui.components.NowPlayingPill
 import com.richx.app.ui.components.RichXBottomBar
+import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.screens.AccountsScreen
 import com.richx.app.ui.screens.DiscordScreen
 import com.richx.app.ui.screens.AppearanceScreen
@@ -68,7 +78,31 @@ fun RichXRoot() {
         NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = {
+                fadeIn(tween(340)) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = tween(420, easing = FastOutSlowInEasing)
+                )
+            },
+            exitTransition = {
+                fadeOut(tween(200)) + scaleOut(
+                    targetScale = 1.03f,
+                    animationSpec = tween(300)
+                )
+            },
+            popEnterTransition = {
+                fadeIn(tween(260)) + scaleIn(
+                    initialScale = 0.96f,
+                    animationSpec = tween(320, easing = FastOutSlowInEasing)
+                )
+            },
+            popExitTransition = {
+                fadeOut(tween(180)) + scaleOut(
+                    targetScale = 0.96f,
+                    animationSpec = tween(260)
+                )
+            }
         ) {
             composable("home") {
                 HomeScreen(
@@ -191,18 +225,25 @@ fun RichXRoot() {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                .reveal(3),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                data.activePreset?.let { preset ->
-                    NowPlayingPill(
-                        preset = preset,
-                        active = data.enabled,
-                        onClick = { navController.navigate("editor?presetId=${preset.id}") },
-                        onToggle = {
-                            if (data.enabled) viewModel.stopPresence() else viewModel.applyPreset(preset.id)
-                        }
-                    )
+                AnimatedVisibility(
+                    visible = data.activePreset != null,
+                    enter = fadeIn(tween(260)) + slideInVertically(tween(360)) { it / 3 },
+                    exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 3 }
+                ) {
+                    data.activePreset?.let { preset ->
+                        NowPlayingPill(
+                            preset = preset,
+                            active = data.enabled,
+                            onClick = { navController.navigate("editor?presetId=") },
+                            onToggle = {
+                                if (data.enabled) viewModel.stopPresence() else viewModel.applyPreset(preset.id)
+                            }
+                        )
+                    }
                 }
                 RichXBottomBar(
                     currentRoute = route,

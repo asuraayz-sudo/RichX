@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,8 @@ import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.PresetCard
 import com.richx.app.ui.components.RichSearchField
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 
 @Composable
@@ -69,6 +72,7 @@ fun PresetsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
+            Box(Modifier.reveal(0)) {
             ScreenHeader(
                 title = "Presets",
                 subtitle = "${data.presets.size} cartões • ${if (data.enabled) "presença ativa" else "presença parada"}",
@@ -77,7 +81,7 @@ fun PresetsScreen(
                         Modifier
                             .clip(CircleShape)
                             .background(RichXColors.TextPrimary)
-                            .clickable(onClick = onNew)
+                            .pressable(onClick = onNew)
                             .padding(horizontal = 16.dp, vertical = 9.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,10 +92,12 @@ fun PresetsScreen(
                     }
                 }
             )
+            }
         }
 
         item {
             Row(
+                Modifier.reveal(1)
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
@@ -120,7 +126,7 @@ fun PresetsScreen(
                             Modifier
                                 .clip(CircleShape)
                                 .background(RichXColors.TextPrimary)
-                                .clickable(onClick = onNew)
+                                .pressable(onClick = onNew)
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -137,9 +143,10 @@ fun PresetsScreen(
                 )
             }
 
-            else -> items(filtered, key = { it.id }) { preset ->
+            else -> itemsIndexed(filtered, key = { _, p -> p.id }) { index, preset ->
                 PresetCard(
                     preset = preset,
+                    modifier = Modifier.reveal(index),
                     isActive = data.enabled && preset.id == data.activePresetId,
                     tiltEnabled = data.tilt3d,
                     onOpen = { onOpenEditor(preset.id) },
@@ -152,7 +159,7 @@ fun PresetsScreen(
 
         item {
             GlassCard(
-                Modifier.fillMaxWidth().clickable(onClick = onNew),
+                Modifier.fillMaxWidth().pressable(onClick = onNew),
                 color = RichXColors.Card,
                 shape = RoundedCornerShape(24.dp),
                 padding = PaddingValues(18.dp)

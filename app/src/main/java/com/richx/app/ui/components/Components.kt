@@ -5,9 +5,11 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -88,6 +90,8 @@ import coil.compose.AsyncImage
 import com.richx.app.R
 import com.richx.app.data.Account
 import com.richx.app.data.Preset
+import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.formatDate
 import com.richx.app.util.shortId
@@ -348,7 +352,7 @@ fun ScreenHeader(
     onBack: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().reveal(0)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
                 CircleIconButton(Icons.Filled.ArrowBack, onBack)
@@ -524,10 +528,11 @@ fun IdentityCard(
             .fillMaxWidth()
             .height(268.dp)
             .tilt3d(tiltEnabled)
+            .pressable(onClick = onClick)
             .clip(shape)
             .background(RichXColors.Card)
             .border(1.dp, RichXColors.Stroke, shape)
-            .clickable(onClick = onClick)
+
     ) {
         Column(Modifier.fillMaxSize().padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -621,6 +626,7 @@ fun PresetCard(
             .fillMaxWidth()
             .height(268.dp)
             .tilt3d(tiltEnabled)
+            .pressable(onClick = onOpen)
             .clip(shape)
             .background(RichXColors.Card)
             .border(
@@ -628,7 +634,7 @@ fun PresetCard(
                 if (isActive) RichXColors.TextPrimary.copy(alpha = 0.22f) else RichXColors.Stroke,
                 shape
             )
-            .clickable(onClick = onOpen)
+
     ) {
         Column(Modifier.fillMaxSize().padding(26.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -693,7 +699,7 @@ fun PresetCard(
                 .size(50.dp)
                 .clip(CircleShape)
                 .background(if (isActive) RichXColors.TextPrimary.copy(alpha = 0.10f) else RichXColors.TextPrimary)
-                .clickable(onClick = onToggle),
+                .pressable(onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             if (isActive) {
@@ -729,27 +735,47 @@ fun RichXBottomBar(
             .fillMaxWidth()
             .height(66.dp)
             .clip(RoundedCornerShape(33.dp))
-            .background(RichXColors.Surface.copy(alpha = 0.95f))
+            .background(RichXColors.Surface.copy(alpha = 0.88f))
             .border(1.dp, RichXColors.StrokeStrong, RoundedCornerShape(33.dp))
             .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { item ->
             val active = currentRoute == item.route
+            val bg by animateColorAsState(
+                targetValue = if (active) RichXColors.SurfaceSoft else Color.Transparent,
+                animationSpec = tween(260),
+                label = "navBg"
+            )
+            val tint by animateColorAsState(
+                targetValue = if (active) RichXColors.TextPrimary else RichXColors.TextTertiary,
+                animationSpec = tween(260),
+                label = "navTint"
+            )
+            val iconScale by animateFloatAsState(
+                targetValue = if (active) 1.08f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "navScale"
+            )
             Box(
                 Modifier
                     .weight(1f)
                     .height(48.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(if (active) RichXColors.SurfaceSoft else Color.Transparent)
-                    .clickable { onNavigate(item.route) },
+                    .pressable { onNavigate(item.route) }
+                    .background(bg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     item.icon,
                     contentDescription = item.label,
-                    tint = if (active) RichXColors.TextPrimary else RichXColors.TextTertiary,
-                    modifier = Modifier.size(25.dp)
+                    tint = tint,
+                    modifier = Modifier
+                        .size(25.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        }
                 )
             }
         }
@@ -769,9 +795,9 @@ fun NowPlayingPill(
             .fillMaxWidth()
             .height(68.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(RichXColors.Surface.copy(alpha = 0.95f))
+            .background(RichXColors.Surface.copy(alpha = 0.88f))
             .border(1.dp, RichXColors.StrokeStrong, RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick)
+            .pressable(onClick = onClick)
             .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -807,7 +833,7 @@ fun NowPlayingPill(
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(if (active) RichXColors.TextPrimary.copy(alpha = 0.10f) else RichXColors.TextPrimary)
-                .clickable(onClick = onToggle),
+                .pressable(onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             if (active) {
