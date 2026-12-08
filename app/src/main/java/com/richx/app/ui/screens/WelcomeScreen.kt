@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.richx.app.data.Account
+import com.richx.app.ui.components.DottedBackground
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.PrimaryButton
@@ -108,7 +109,7 @@ fun WelcomeScreen(
     }
 
     Box(Modifier.fillMaxSize().background(RichXColors.Bg)) {
-        AuroraBackground()
+        MinimalBackdrop()
         Column(
             Modifier
                 .fillMaxSize()
@@ -188,54 +189,35 @@ fun WelcomeScreen(
 }
 
 @Composable
-private fun AuroraBackground() {
-    val transition = rememberInfiniteTransition(label = "aurora")
+private fun MinimalBackdrop() {
+    DottedBackground(Modifier.fillMaxSize())
+    val transition = rememberInfiniteTransition(label = "backdrop")
     val drift by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(22000, easing = LinearEasing), RepeatMode.Reverse),
         label = "drift"
     )
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        val center = Offset(w * (0.20f + drift * 0.06f), h * 0.16f)
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(RichXColors.Purple.copy(alpha = 0.26f), Color.Transparent),
-                center = Offset(w * (0.15f + drift * 0.12f), h * 0.10f),
-                radius = w * 0.85f
+                listOf(RichXColors.TextPrimary.copy(alpha = 0.045f), Color.Transparent),
+                center = center,
+                radius = w * 0.9f
             ),
-            radius = w * 0.85f,
-            center = Offset(w * (0.15f + drift * 0.12f), h * 0.10f)
+            radius = w * 0.9f,
+            center = center
         )
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(RichXColors.Blue.copy(alpha = 0.20f), Color.Transparent),
-                center = Offset(w * (0.94f - drift * 0.10f), h * 0.42f),
-                radius = w * 0.80f
-            ),
-            radius = w * 0.80f,
-            center = Offset(w * (0.94f - drift * 0.10f), h * 0.42f)
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.55f to Color.Transparent,
+                1f to RichXColors.Bg.copy(alpha = 0.96f)
+            )
         )
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(RichXColors.Blurple.copy(alpha = 0.16f), Color.Transparent),
-                center = Offset(w * (0.20f + drift * 0.08f), h * 0.90f),
-                radius = w * 0.75f
-            ),
-            radius = w * 0.75f,
-            center = Offset(w * (0.20f + drift * 0.08f), h * 0.90f)
-        )
-        val dot = 0.8.dp.toPx()
-        var y = 20.dp.toPx()
-        while (y < h) {
-            var x = 18.dp.toPx()
-            while (x < w) {
-                drawCircle(RichXColors.TextPrimary.copy(alpha = 0.035f), dot, Offset(x, y))
-                x += 30.dp.toPx()
-            }
-            y += 30.dp.toPx()
-        }
     }
 }
 
@@ -287,10 +269,10 @@ private fun WelcomeStep() {
     Text(
         "Sua presença,\ndo seu jeito.",
         color = RichXColors.TextPrimary,
-        fontSize = 42.sp,
-        lineHeight = 43.sp,
+        fontSize = 38.sp,
+        lineHeight = 40.sp,
         fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-1.6).sp
+        letterSpacing = (-1.3).sp
     )
     Spacer(Modifier.height(14.dp))
     Text(
@@ -315,7 +297,7 @@ private fun PermissionStep(granted: Boolean, onRequest: () -> Unit) {
         title = "Deixe o RichX avisar.",
         body = "Uma notificação discreta mantém sua presença viva em segundo plano, mesmo com o app fechado."
     )
-    GlassCard(Modifier.fillMaxWidth(), color = RichXColors.Surface.copy(alpha = 0.82f)) {
+    GlassCard(Modifier.fillMaxWidth(), color = RichXColors.Surface) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(RichXColors.SurfaceSoft),
@@ -370,7 +352,7 @@ private fun AccountStep(onAddAccount: (String, (Result<Account>) -> Unit) -> Uni
         title = "Conecte sua conta.",
         body = "Cole o token da sua conta Discord. Ele fica só neste aparelho e nunca passa pelos nossos servidores."
     )
-    GlassCard(Modifier.fillMaxWidth(), color = RichXColors.Surface.copy(alpha = 0.82f)) {
+    GlassCard(Modifier.fillMaxWidth(), color = RichXColors.Surface) {
         RichTextField(
             value = token,
             onValueChange = { token = it; message = null },
@@ -446,7 +428,7 @@ private fun ThemeStep(
             onClick = { onTheme(true) }
         )
     }
-    GlassCard(Modifier.fillMaxWidth(), color = RichXColors.Surface.copy(alpha = 0.82f)) {
+    GlassCard(Modifier.fillMaxWidth(), color = RichXColors.Surface) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Cartões 3D", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -515,10 +497,10 @@ private fun StepHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     Text(
         title,
         color = RichXColors.TextPrimary,
-        fontSize = 32.sp,
-        lineHeight = 35.sp,
+        fontSize = 30.sp,
+        lineHeight = 33.sp,
         fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-1).sp
+        letterSpacing = (-0.8).sp
     )
     Text(body, color = RichXColors.TextSecondary, fontSize = 14.sp, lineHeight = 21.sp)
     Spacer(Modifier.height(4.dp))
