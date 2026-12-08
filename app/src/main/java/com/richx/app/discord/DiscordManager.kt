@@ -355,13 +355,29 @@ class DiscordManager {
             }
         }
 
+        val details = preset.details.trim()
+        val state = preset.state.trim()
+        val outsideTitle = if (preset.titleOutsideCard) details.ifBlank { state } else ""
         val rich = buildJsonObject {
-            put("name", preset.activityName.ifBlank { preset.name.ifBlank { "RichX" } }.take(128))
+            put(
+                "name",
+                outsideTitle.ifBlank {
+                    preset.activityName.ifBlank { preset.name.ifBlank { "RichX" } }
+                }.take(128)
+            )
             put("type", preset.activityType)
-            preset.details.trim().takeIf { it.isNotEmpty() }?.let { put("details", it.take(128)) }
-            preset.state.trim().takeIf { it.isNotEmpty() }?.let { put("state", it.take(128)) }
+            if (outsideTitle.isBlank()) {
+                details.takeIf { it.isNotEmpty() }?.let { put("details", it.take(128)) }
+            }
+            state.takeIf { it.isNotEmpty() }?.let { put("state", it.take(128)) }
 
-            if (preset.showElapsed && startedAt > 0) {
+            val mediaDuration = preset.mediaDurationSeconds.coerceAtLeast(0) * 1000L
+            if (preset.activityType in 2..3 && mediaDuration > 0 && startedAt > 0) {
+                putJsonObject("timestamps") {
+                    put("start", startedAt)
+                    put("end", startedAt + mediaDuration)
+                }
+            } else if (preset.showElapsed && startedAt > 0) {
                 putJsonObject("timestamps") { put("start", startedAt) }
             }
 

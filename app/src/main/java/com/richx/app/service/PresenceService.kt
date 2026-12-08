@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,6 +37,7 @@ class PresenceService : Service() {
     private lateinit var app: RichXApp
     private var dataJob: Job? = null
     private var stateJob: Job? = null
+    private var mediaJob: Job? = null
     private var lastSignature: String? = null
     private var snapshot: AppData = AppData()
     private var foregroundStarted = false
@@ -75,12 +77,16 @@ class PresenceService : Service() {
         val account = data.activeAccount
         val preset = data.activePreset
         if (!data.enabled) {
+            mediaJob?.cancel()
+            mediaJob = null
             app.discord.stop()
             lastSignature = null
             stopSelf()
             return
         }
         if (account == null || preset == null) {
+            mediaJob?.cancel()
+            mediaJob = null
             app.discord.stop()
             lastSignature = null
             stopSelf()
@@ -89,6 +95,8 @@ class PresenceService : Service() {
         val signature = "${account.id}:${account.token.hashCode()}:${preset.id}:${preset.hashCode()}:${data.presenceStartedAt}"
         if (signature == lastSignature) return
         lastSignature = signature
+        mediaJob?.cancel()
+        mediaJob = null
         scope.launch {
             AppLog.d("RPC", "preset='" + preset.name + "' large='" + preset.largeImage.take(160) + "' small='" + preset.smallImage.take(160) + "'")
             val appId = preset.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
@@ -99,9 +107,23 @@ class PresenceService : Service() {
             }
             AppLog.d("RPC", "resolvido large='" + resolved.largeImage.take(160) + "' small='" + resolved.smallImage.take(160) + "'")
             if (!snapshot.enabled) return@launch
-            app.discord.apply(account, resolved, data.presenceStartedAt ?: System.currentTimeMillis())
+            val mediaMode = effective.activityType in 2..3 && effective.mediaDurationSeconds > 0
+            val startedAt = if (mediaMode) System.currentTimeMillis()
+                else data.presenceStartedAt ?: System.currentTimeMillis()
+            app.discord.apply(account, resolved, startedAt)
             AppLog.d("RPC", "presença enviada")
             warnIfImagesFailed(effective, resolved)
+
+            if (mediaMode) {
+                mediaJob = scope.launch {
+                    val durationMs = effective.mediaDurationSeconds * 1000L
+                    while (isActive) {
+                        kotlinx.coroutines.delay(durationMs)
+                        if (!snapshot.enabled) break
+                        app.discord.apply(account, resolved, System.currentTimeMillis())
+                    }
+                }
+            }
         }
     }
 
@@ -199,6 +221,7 @@ class PresenceService : Service() {
     override fun onDestroy() {
         dataJob?.cancel()
         stateJob?.cancel()
+        mediaJob?.cancel()
         app.discord.stop()
         scope.cancel()
         super.onDestroy()

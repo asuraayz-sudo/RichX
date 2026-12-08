@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -64,6 +67,7 @@ import com.richx.app.ui.theme.RichXColors
 import coil.compose.AsyncImage
 import java.io.File
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Composable
 fun PresetEditorScreen(
@@ -215,6 +219,48 @@ fun PresetEditorScreen(
                     }
                     RichSwitch(draft.showElapsed, { draft = draft.copy(showElapsed = it) })
                 }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Atividade ao lado de Jogando", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("Usa os detalhes como nome e deixa o cartão só com o estado", color = RichXColors.TextSecondary, fontSize = 12.sp)
+                    }
+                    RichSwitch(draft.titleOutsideCard, { draft = draft.copy(titleOutsideCard = it) })
+                }
+                if (draft.activityType == 2 || draft.activityType == 3) {
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Duração da mídia", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text("Barra de progresso que reinicia ao chegar no fim", color = RichXColors.TextSecondary, fontSize = 12.sp)
+                        }
+                        Text(
+                            formatMediaDuration(draft.mediaDurationSeconds),
+                            color = RichXColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Slider(
+                        value = draft.mediaDurationSeconds.toFloat(),
+                        onValueChange = { value ->
+                            draft = draft.copy(
+                                mediaDurationSeconds = (value / 15f).roundToInt().coerceIn(0, 960) * 15
+                            )
+                        },
+                        valueRange = 0f..14400f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = RichXColors.TextPrimary,
+                            activeTrackColor = RichXColors.TextPrimary,
+                            inactiveTrackColor = RichXColors.SurfaceSoft
+                        )
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("00:00", color = RichXColors.TextTertiary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        Text("04:00:00", color = RichXColors.TextTertiary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    }
+                }
             }
         }
 
@@ -328,6 +374,18 @@ fun PresetEditorScreen(
         }
     }
 }
+}
+
+private fun formatMediaDuration(totalSeconds: Int): String {
+    val seconds = totalSeconds.coerceAtLeast(0)
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    val rest = seconds % 60
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(hours, minutes, rest)
+    } else {
+        "%02d:%02d".format(minutes, rest)
+    }
 }
 
 @Composable

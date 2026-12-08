@@ -171,4 +171,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         Appearance.setLight(getApplication(), light)
         appScope.launch { repository.setLightTheme(light) }
     }
+
+    fun completeOnboarding() {
+        viewModelScope.launch { repository.setOnboarded(true) }
+    }
 }

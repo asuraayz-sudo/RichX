@@ -54,6 +54,8 @@ data class Preset(
     val button2Label: String = "",
     val button2Url: String = "",
     val showElapsed: Boolean = true,
+    val mediaDurationSeconds: Int = 0,
+    val titleOutsideCard: Boolean = false,
     val customStatusEnabled: Boolean = false,
     val customStatusText: String = "",
     val customStatusEmoji: String = "",
@@ -83,7 +85,8 @@ data class AppData(
     val enabled: Boolean = false,
     val presenceStartedAt: Long? = null,
     val tilt3d: Boolean = true,
-    val lightTheme: Boolean = false
+    val lightTheme: Boolean = false,
+    val onboarded: Boolean = false
 ) {
     val activeAccount: Account?
         get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()

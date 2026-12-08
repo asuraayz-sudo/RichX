@@ -1,7 +1,10 @@
 package com.richx.app.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -72,6 +75,9 @@ import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.util.Calendar
 
 @Composable
 fun SettingsScreen(
@@ -108,6 +114,25 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+
+    val backupJson = remember(data) {
+        Json { encodeDefaults = true; prettyPrint = true }.encodeToString(data)
+    }
+    val backupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    output.write(backupJson.toByteArray())
+                } ?: error("Não foi possível abrir o arquivo")
+            }.onSuccess {
+                Toast.makeText(context, "Backup exportado", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "Falha ao exportar", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     val listState = rememberLazyListState()
@@ -299,6 +324,29 @@ fun SettingsScreen(
         }
 
         val rowFilter: (String) -> Boolean = { title -> query.isBlank() || title.contains(query, ignoreCase = true) }
+
+        if (rowFilter("Backup") || rowFilter("Exportar") || rowFilter("Sessão")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = RichXColors.Surface,
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.Share,
+                        title = "Backup da sessão",
+                        subtitle = "Exportar presets, contas e ajustes",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = {
+                            backupLauncher.launch("RichX-data-${Calendar.getInstance().get(Calendar.YEAR)}.backup")
+                        }
+                    )
+                }
+            }
+        }
 
         if (rowFilter("Aparência")) {
             item {
