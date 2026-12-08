@@ -2,6 +2,7 @@ package com.richx.app.ui.motion
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -37,21 +38,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.richx.app.ui.components.DottedBackground
 import com.richx.app.ui.theme.RichXColors
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -127,7 +127,6 @@ fun FrostedHeader(
         Box(
             Modifier
                 .matchParentSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .hazeEffect(
                     state = state,
                     style = HazeStyle(
@@ -136,19 +135,10 @@ fun FrostedHeader(
                         blurRadius = 34.dp,
                         noiseFactor = 0f
                     )
-                )
-                .drawWithContent {
-                    drawContent()
-                    val fade = 30.dp.toPx()
-                    val start = if (size.height <= 0f) 0f
-                    else ((size.height - fade) / size.height).coerceIn(0f, 1f)
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            0f to Color.Black,
-                            start to Color.Black,
-                            1f to Color.Transparent
-                        ),
-                        blendMode = BlendMode.DstIn
+                ) {
+                    progressive = HazeProgressive.verticalGradient(
+                        startIntensity = 1f,
+                        endIntensity = 0f
                     )
                 }
         )
@@ -156,16 +146,30 @@ fun FrostedHeader(
     }
 }
 
+private val HeaderCollapseEasing = CubicBezierEasing(0.57f, 0.53f, 0f, 1f)
+private const val HeaderCollapseDurationMs = 700
+
 @Composable
 fun rememberHeaderCollapse(state: LazyListState): Float {
-    val scrolled by remember {
+    val enterPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val exitPx = with(LocalDensity.current) { 6.dp.toPx() }
+    val latch = remember(state) { booleanArrayOf(false) }
+    val collapsed by remember(state, enterPx, exitPx) {
         derivedStateOf {
-            state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 2
+            val offset = state.firstVisibleItemScrollOffset.toFloat()
+            val next = when {
+                state.firstVisibleItemIndex > 0 -> true
+                offset > enterPx -> true
+                offset < exitPx -> false
+                else -> latch[0]
+            }
+            latch[0] = next
+            next
         }
     }
     val collapse by animateFloatAsState(
-        targetValue = if (scrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        targetValue = if (collapsed) 1f else 0f,
+        animationSpec = tween(durationMillis = HeaderCollapseDurationMs, easing = HeaderCollapseEasing),
         label = "headerCollapse"
     )
     return collapse
@@ -173,12 +177,24 @@ fun rememberHeaderCollapse(state: LazyListState): Float {
 
 @Composable
 fun rememberHeaderCollapse(state: ScrollState): Float {
-    val scrolled by remember {
-        derivedStateOf { state.value > 2 }
+    val enterPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val exitPx = with(LocalDensity.current) { 6.dp.toPx() }
+    val latch = remember(state) { booleanArrayOf(false) }
+    val collapsed by remember(state, enterPx, exitPx) {
+        derivedStateOf {
+            val offset = state.value.toFloat()
+            val next = when {
+                offset > enterPx -> true
+                offset < exitPx -> false
+                else -> latch[0]
+            }
+            latch[0] = next
+            next
+        }
     }
     val collapse by animateFloatAsState(
-        targetValue = if (scrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        targetValue = if (collapsed) 1f else 0f,
+        animationSpec = tween(durationMillis = HeaderCollapseDurationMs, easing = HeaderCollapseEasing),
         label = "headerCollapse"
     )
     return collapse

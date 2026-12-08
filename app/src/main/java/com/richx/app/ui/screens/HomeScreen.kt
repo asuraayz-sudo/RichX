@@ -57,7 +57,10 @@ import com.richx.app.ui.components.PresetCard
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.motion.ArtworkBackdrop
+import com.richx.app.ui.motion.FrostedHeader
+import com.richx.app.ui.motion.frostSource
 import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.components.SectionHeader
@@ -88,39 +91,34 @@ fun HomeScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        ArtworkBackdrop(activePreset?.artwork.orEmpty(), heroScroll)
-
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 150.dp)
-                .width(30.dp)
-                .height(520.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "CARTÃO DE IDENTIDADE • CARTÃO DE IDENTIDADE",
-                modifier = Modifier.width(560.dp).rotate(90f).alpha(0.28f),
-                color = RichXColors.TextTertiary,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 22.sp,
-                letterSpacing = 3.sp,
-                maxLines = 1
-            )
-        }
-
+        val hazeState = rememberFrostedState()
         val headerCollapse = rememberHeaderCollapse(listState)
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            HomeHeader(
-                account = account,
-                collapse = headerCollapse,
-                onOpenAccounts = onOpenAccounts,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
-            )
+        Box(Modifier.fillMaxSize().frostSource(hazeState)) {
+            ArtworkBackdrop(activePreset?.artwork.orEmpty(), heroScroll)
+
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 150.dp)
+                    .width(30.dp)
+                    .height(520.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "CARTÃO DE IDENTIDADE • CARTÃO DE IDENTIDADE",
+                    modifier = Modifier.width(560.dp).rotate(90f).alpha(0.28f),
+                    color = RichXColors.TextTertiary,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 22.sp,
+                    letterSpacing = 3.sp,
+                    maxLines = 1
+                )
+            }
+
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 220.dp),
+                modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 192.dp, bottom = 220.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 item {
@@ -279,7 +277,16 @@ fun HomeScreen(
                     )
                 }
             }
+            }
         }
+
+        FrostedHeader(hazeState, Modifier.statusBarsPadding().fillMaxWidth()) {
+            HomeHeader(
+                account = account,
+                collapse = headerCollapse,
+                onOpenAccounts = onOpenAccounts,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
+            )
         }
     }
 }
