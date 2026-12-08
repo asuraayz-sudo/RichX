@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
@@ -61,7 +62,10 @@ import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.frostSource
+import com.richx.app.ui.motion.frosted
 import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
@@ -375,8 +379,10 @@ fun AccountsScreen(
 
     val listState = rememberLazyListState()
     val headerCollapse = rememberHeaderCollapse(listState)
+    val hazeState = rememberFrostedState()
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxWidth().zIndex(1f).frosted(hazeState)) {
         ScreenHeader(
             title = "Contas",
             subtitle = "Várias contas conectadas, uma presença por vez",
@@ -399,10 +405,12 @@ fun AccountsScreen(
             }
         )
 
+        }
+
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 210.dp),
+            modifier = Modifier.fillMaxSize().frostSource(hazeState),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 180.dp, bottom = 210.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         if (data.accounts.isEmpty()) {

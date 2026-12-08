@@ -28,11 +28,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.richx.app.data.AppData
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.ScreenHeader
+import com.richx.app.ui.motion.frostSource
+import com.richx.app.ui.motion.frosted
+import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.theme.RichXColors
 
@@ -45,8 +49,10 @@ fun AppearanceScreen(
 ) {
     val scrollState = rememberScrollState()
     val headerCollapse = rememberHeaderCollapse(scrollState)
+    val hazeState = rememberFrostedState()
 
-    Column(Modifier.fillMaxSize().background(RichXColors.Bg).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(RichXColors.Bg).statusBarsPadding()) {
+        Column(Modifier.fillMaxWidth().zIndex(1f).frosted(hazeState)) {
         ScreenHeader(
             title = "Aparência",
             subtitle = "Tema e efeitos visuais do RichX",
@@ -54,13 +60,16 @@ fun AppearanceScreen(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
             collapse = headerCollapse
         )
+        }
+
         Column(
             Modifier
-                .weight(1f)
+                .fillMaxSize()
                 .verticalScroll(scrollState)
+                .frostSource(hazeState)
                 .padding(horizontal = 24.dp)
         ) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(175.dp))
 
         MonoLabel("TEMA", color = RichXColors.TextTertiary)
         Spacer(Modifier.height(12.dp))

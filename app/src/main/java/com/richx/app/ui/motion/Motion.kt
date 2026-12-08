@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
@@ -44,6 +45,11 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.richx.app.ui.components.DottedBackground
 import com.richx.app.ui.theme.RichXColors
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 
 @Composable
@@ -96,6 +102,25 @@ fun Modifier.pressable(
 }
 
 
+
+@Composable
+fun rememberFrostedState(): HazeState = remember { HazeState() }
+
+
+@Composable
+fun Modifier.frostSource(state: HazeState): Modifier = hazeSource(state)
+
+@Composable
+fun Modifier.frosted(state: HazeState): Modifier = hazeEffect(
+    state = state,
+    style = HazeStyle(
+        backgroundColor = Color.Transparent,
+        tints = listOf(HazeTint(RichXColors.Bg.copy(alpha = 0.14f))),
+        blurRadius = 30.dp,
+        noiseFactor = 0.02f
+    )
+)
+
 @Composable
 fun rememberHeaderCollapse(state: LazyListState): Float {
     val scrolled by remember {
@@ -110,7 +135,6 @@ fun rememberHeaderCollapse(state: LazyListState): Float {
     )
     return collapse
 }
-
 
 @Composable
 fun rememberHeaderCollapse(state: ScrollState): Float {

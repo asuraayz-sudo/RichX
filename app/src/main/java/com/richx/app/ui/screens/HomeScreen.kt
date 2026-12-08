@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
@@ -58,6 +59,9 @@ import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichXLogo
 import com.richx.app.ui.motion.ArtworkBackdrop
 import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.frostSource
+import com.richx.app.ui.motion.frosted
+import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.components.SectionHeader
@@ -81,6 +85,7 @@ fun HomeScreen(
     val activePreset = data.activePreset
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val hazeState = rememberFrostedState()
     val heroScroll by remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 520
@@ -88,7 +93,11 @@ fun HomeScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        ArtworkBackdrop(activePreset?.artwork.orEmpty(), heroScroll)
+        ArtworkBackdrop(
+            artwork = activePreset?.artwork.orEmpty(),
+            scroll = heroScroll,
+            modifier = Modifier.frostSource(hazeState)
+        )
 
         Box(
             Modifier
@@ -111,12 +120,14 @@ fun HomeScreen(
 
         val headerCollapse = rememberHeaderCollapse(listState)
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            HomeHeader(
-                account = account,
-                collapse = headerCollapse,
-                onOpenAccounts = onOpenAccounts,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
-            )
+            Box(Modifier.fillMaxWidth().zIndex(1f).frosted(hazeState)) {
+                HomeHeader(
+                    account = account,
+                    collapse = headerCollapse,
+                    onOpenAccounts = onOpenAccounts,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
+                )
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f),
@@ -299,7 +310,7 @@ private fun HomeHeader(
         ) {
             RichXLogo(size = 44.dp - 6.dp * c)
             Text(
-                text = "Início",
+                text = "Bom ver você...",
                 modifier = Modifier.weight(1f).alpha(c).padding(start = 12.dp, end = 8.dp),
                 color = RichXColors.TextPrimary,
                 fontSize = 20.sp,
@@ -335,7 +346,7 @@ private fun HomeHeader(
         Column(
             Modifier
                 .fillMaxWidth()
-                .height(104.dp * (1f - c))
+                .height(122.dp * (1f - c))
                 .clipToBounds()
         ) {
             Spacer(Modifier.height(26.dp))
