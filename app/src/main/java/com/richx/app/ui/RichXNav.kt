@@ -47,7 +47,6 @@ import com.richx.app.ui.screens.LogsScreen
 import com.richx.app.ui.screens.PresetEditorScreen
 import com.richx.app.ui.screens.PresetsScreen
 import com.richx.app.ui.screens.SettingsScreen
-import com.richx.app.ui.screens.WelcomeScreen
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.AppLog
 
@@ -63,18 +62,6 @@ fun RichXRoot() {
     val route = backStack?.destination?.route
     val topLevel = setOf("home", "presets", "accounts", "settings")
 
-    if (!data.onboarded && data.accounts.isEmpty() && data.presets.isEmpty()) {
-        WelcomeScreen(
-            initialLight = data.lightTheme,
-            onTheme = { light ->
-                viewModel.setLightTheme(light)
-                (context as? Activity)?.recreate()
-            },
-            onAddAccount = viewModel::addAccount,
-            onFinish = viewModel::completeOnboarding
-        )
-        return
-    }
 
     val toggleEnabled: (Boolean) -> Unit = { want ->
         if (!want) {

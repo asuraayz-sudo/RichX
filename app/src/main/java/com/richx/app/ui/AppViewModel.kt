@@ -173,10 +173,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         appScope.launch { repository.setLightTheme(light) }
     }
 
-    fun completeOnboarding() {
-        viewModelScope.launch { repository.setOnboarded(true) }
-    }
-
     fun exportBackup(uri: Uri, onResult: (Result<Unit>) -> Unit) {
         viewModelScope.launch {
             onResult(repository.exportBackup(uri, data.value))

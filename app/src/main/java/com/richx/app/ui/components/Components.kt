@@ -1,10 +1,6 @@
 package com.richx.app.ui.components
 
 import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -61,7 +57,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,7 +78,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +93,7 @@ import com.richx.app.R
 import com.richx.app.data.Account
 import com.richx.app.data.Preset
 import com.richx.app.ui.motion.pressable
+import com.richx.app.ui.motion.rememberDeviceTilt
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.formatDate
@@ -253,67 +248,11 @@ fun ArtTile(
 }
 
 @Composable
-fun Modifier.tilt3d(enabled: Boolean = true, maxDegrees: Float = 7.5f): Modifier {
-    val context = LocalContext.current
-    var rotationX by remember { mutableFloatStateOf(0f) }
-    var rotationY by remember { mutableFloatStateOf(0f) }
-
-    DisposableEffect(enabled, context, maxDegrees) {
-        if (!enabled) {
-            rotationX = 0f
-            rotationY = 0f
-            return@DisposableEffect onDispose { }
-        }
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
-            ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (manager == null || sensor == null) {
-            return@DisposableEffect onDispose { }
-        }
-        val listener = object : SensorEventListener {
-            private var gx = 0f
-            private var gy = 9.81f
-            private var gz = 0f
-            private var baseX: Float? = null
-            private var baseY: Float? = null
-
-            override fun onSensorChanged(event: SensorEvent) {
-                if (event.values.size < 3) return
-                gx += (event.values[0] - gx) * 0.18f
-                gy += (event.values[1] - gy) * 0.18f
-                gz += (event.values[2] - gz) * 0.18f
-                val norm = kotlin.math.sqrt(gx * gx + gy * gy)
-                if (norm < 1f) return
-                val tiltX = Math.toDegrees(kotlin.math.atan2(gz.toDouble(), norm.toDouble())).toFloat()
-                val tiltY = Math.toDegrees(kotlin.math.atan2(gx.toDouble(), norm.toDouble())).toFloat()
-                if (baseX == null) {
-                    baseX = tiltX
-                    baseY = tiltY
-                }
-                rotationX = (-(tiltX - baseX!!) * 0.9f).coerceIn(-maxDegrees, maxDegrees)
-                rotationY = ((tiltY - baseY!!) * 0.9f).coerceIn(-maxDegrees, maxDegrees)
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { manager.unregisterListener(listener) }
-    }
-
-    val animatedX by animateFloatAsState(
-        targetValue = if (enabled) rotationX else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "tiltX"
-    )
-    val animatedY by animateFloatAsState(
-        targetValue = if (enabled) rotationY else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "tiltY"
-    )
-
+fun Modifier.tilt3d(enabled: Boolean = true, maxDegrees: Float = 12f): Modifier {
+    val tilt = rememberDeviceTilt(enabled = enabled, maxDegrees = maxDegrees)
     return this.graphicsLayer {
-        rotationX = animatedX
-        rotationY = animatedY
+        rotationX = tilt.rotationX
+        rotationY = tilt.rotationY
         cameraDistance = 14f * density
     }
 }
@@ -554,19 +493,18 @@ fun IdentityCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(26.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .height(268.dp)
+            .height(228.dp)
             .tilt3d(tiltEnabled)
             .pressable(onClick = onClick)
             .clip(shape)
-            .background(RichXColors.Card)
-            .border(1.dp, RichXColors.Stroke, shape)
+            .background(RichXColors.SurfaceSoft)
 
     ) {
-        Column(Modifier.fillMaxSize().padding(22.dp)) {
+        Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MonoLabel(
                     "PERFIL USR#${account?.let { shortId(it.id, 10) } ?: "0000000000"}",
@@ -578,16 +516,16 @@ fun IdentityCard(
                     Icons.Filled.Edit,
                     contentDescription = null,
                     tint = RichXColors.TextSecondary,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(118.dp)
+                        .size(116.dp)
                         .clip(CircleShape)
-                        .background(RichXColors.SurfaceSoft)
+                        .background(RichXColors.Surface)
                 ) {
                     if (account != null) {
                         AsyncImage(
@@ -605,17 +543,18 @@ fun IdentityCard(
                         }
                     }
                 }
-                Spacer(Modifier.width(20.dp))
+                Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
                     MonoLabel("IDENTIDADE DE", color = RichXColors.TextSecondary, fontSize = 11)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(7.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = account?.displayName ?: "Sem conta",
                             color = RichXColors.TextPrimary,
-                            fontSize = 32.sp,
+                            fontSize = 31.sp,
+                            lineHeight = 34.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-1.2).sp,
+                            letterSpacing = (-1.1).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -628,13 +567,13 @@ fun IdentityCard(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(7.dp))
                     Text(
                         text = account?.let { "entrou em ${formatDate(it.addedAt)}" }
                             ?: "toque para conectar uma conta",
                         color = RichXColors.TextSecondary,
-                        fontSize = 14.sp,
-                        maxLines = 2,
+                        fontSize = 13.sp,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

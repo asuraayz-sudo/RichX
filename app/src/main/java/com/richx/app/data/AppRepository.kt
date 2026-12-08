@@ -107,8 +107,6 @@ class AppRepository(private val context: Context) {
 
     suspend fun setLightTheme(light: Boolean) = update { it.copy(lightTheme = light) }
 
-    suspend fun setOnboarded(onboarded: Boolean) = update { it.copy(onboarded = onboarded) }
-
     suspend fun exportBackup(uri: Uri, data: AppData): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val mediaDir = File(context.filesDir, "media").canonicalFile
