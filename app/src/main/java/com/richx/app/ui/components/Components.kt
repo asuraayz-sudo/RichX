@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +59,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +76,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -772,8 +777,8 @@ fun RichXBottomBar(
             val indicatorOffset by animateDpAsState(
                 targetValue = itemWidth * activeIndex.coerceAtLeast(0).toFloat(),
                 animationSpec = spring(
-                    dampingRatio = 0.72f,
-                    stiffness = Spring.StiffnessMedium
+                    dampingRatio = 0.78f,
+                    stiffness = 380f
                 ),
                 label = "navIndicator"
             )
@@ -782,37 +787,78 @@ fun RichXBottomBar(
                 animationSpec = tween(220),
                 label = "navIndicatorAlpha"
             )
+            val squish = remember { Animatable(0f) }
+            LaunchedEffect(activeIndex) {
+                if (activeIndex >= 0) {
+                    squish.snapTo(1f)
+                    squish.animateTo(
+                        targetValue = 0f,
+                        animationSpec = spring(dampingRatio = 0.55f, stiffness = 480f)
+                    )
+                }
+            }
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
                     .offset(x = indicatorOffset)
                     .width(itemWidth)
                     .height(48.dp)
-                    .graphicsLayer { alpha = indicatorAlpha }
+                    .graphicsLayer {
+                        alpha = indicatorAlpha
+                        transformOrigin = TransformOrigin.Center
+                        scaleX = 1f + 0.09f * squish.value
+                        scaleY = 1f - 0.07f * squish.value
+                    }
                     .clip(RoundedCornerShape(20.dp))
                     .background(RichXColors.SurfaceSoft)
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 items.forEach { item ->
                     val active = currentRoute == item.route
+                    val interaction = remember(item.route) { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (pressed) 0.84f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.42f,
+                            stiffness = 720f
+                        ),
+                        label = "navPress"
+                    )
                     val tint by animateColorAsState(
                         targetValue = if (active) RichXColors.TextPrimary else RichXColors.TextTertiary,
                         animationSpec = tween(260),
                         label = "navTint"
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (active) 1.06f else 1f,
+                        targetValue = if (active) 1.12f else 1f,
                         animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
+                            dampingRatio = 0.45f,
+                            stiffness = 420f
                         ),
                         label = "navScale"
+                    )
+                    val iconLift by animateDpAsState(
+                        targetValue = if (active) (-2).dp else 0.dp,
+                        animationSpec = spring(
+                            dampingRatio = 0.5f,
+                            stiffness = 420f
+                        ),
+                        label = "navLift"
                     )
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(48.dp)
-                            .pressable { onNavigate(item.route) },
+                            .height(52.dp)
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin.Center
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null
+                            ) { onNavigate(item.route) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -820,8 +866,10 @@ fun RichXBottomBar(
                             contentDescription = item.label,
                             tint = tint,
                             modifier = Modifier
+                                .offset(y = iconLift)
                                 .size(24.dp)
                                 .graphicsLayer {
+                                    transformOrigin = TransformOrigin.Center
                                     scaleX = iconScale
                                     scaleY = iconScale
                                 }
