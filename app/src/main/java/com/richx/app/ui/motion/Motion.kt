@@ -115,9 +115,9 @@ fun Modifier.frosted(state: HazeState): Modifier = hazeEffect(
     state = state,
     style = HazeStyle(
         backgroundColor = Color.Transparent,
-        tints = listOf(HazeTint(RichXColors.Bg.copy(alpha = 0.14f))),
-        blurRadius = 30.dp,
-        noiseFactor = 0.02f
+        tints = emptyList(),
+        blurRadius = 34.dp,
+        noiseFactor = 0f
     )
 )
 

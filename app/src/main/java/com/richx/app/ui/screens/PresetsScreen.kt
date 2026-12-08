@@ -1,5 +1,11 @@
 package com.richx.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,6 +106,11 @@ fun PresetsScreen(
             }
         )
 
+        AnimatedVisibility(
+            visible = headerCollapse < 0.05f,
+            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(200))
+        ) {
         Row(
             Modifier
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp)
@@ -117,6 +128,7 @@ fun PresetsScreen(
                 placeholder = "Pesquisar presets",
                 modifier = Modifier.weight(1f)
             )
+        }
         }
 
         }
