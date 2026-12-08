@@ -116,6 +116,7 @@ fun AppearanceScreen(
         Spacer(Modifier.height(40.dp))
     }
 }
+}
 
 @Composable
 private fun ThemeOption(
@@ -183,6 +184,5 @@ private fun ThemeOption(
                 )
             }
         }
-    }
     }
 }

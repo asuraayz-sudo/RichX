@@ -374,6 +374,7 @@ private fun ImagePickerRow(value: String, onPick: () -> Unit, onClear: () -> Uni
         }
     }
 }
+}
 
 @Composable
 private fun FieldGroup(title: String, content: @Composable () -> Unit) {
@@ -388,6 +389,5 @@ private fun FieldGroup(title: String, content: @Composable () -> Unit) {
         ) {
             content()
         }
-    }
     }
 }
