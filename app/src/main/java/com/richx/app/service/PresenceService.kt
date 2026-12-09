@@ -56,6 +56,7 @@ class PresenceService : Service() {
     private var lastAutomationKey: String? = null
     private var lastAutomationAt = 0L
     private var automationRetryJob: Job? = null
+    private var automationClearJob: Job? = null
     private var automationTarget: String? = null
     private var automationTargetActivityKey: String? = null
     private var snapshot: AppData = AppData()
@@ -104,8 +105,10 @@ class PresenceService : Service() {
         val graph = snapshot.automation
         if (activities.isEmpty()) {
             lastAutomationKey = null
+            scheduleAutomationClear()
             return
         }
+        cancelAutomationClear()
         if (!graph.enabled) return
         if (graph.links.isEmpty()) {
             AppLog.d("AUTO", "fluxo tem eventos mas nenhuma conexão")
@@ -160,9 +163,13 @@ class PresenceService : Service() {
                 continue
             }
             val key = "$activityKey|${event.id}|$target"
-            if (key == lastAutomationKey) return
+            if (key == lastAutomationKey) {
+                cancelAutomationClear()
+                return
+            }
             if (snapshot.enabled && target == snapshot.activePresetId) {
                 lastAutomationKey = key
+                cancelAutomationClear()
                 return
             }
             val now = System.currentTimeMillis()
@@ -177,12 +184,43 @@ class PresenceService : Service() {
             }
             lastAutomationAt = now
             lastAutomationKey = key
+            cancelAutomationClear()
             automationTarget = target
             automationTargetActivityKey = activityKey
             AppLog.d("AUTO", "RPC casou · ${match.label} · ${activity.name} (${activity.cardName}) → $target")
             scope.launch { app.repository.setActivePreset(target) }
             return
         }
+        scheduleAutomationClear()
+    }
+
+    private fun scheduleAutomationClear() {
+        if (automationTarget == null) return
+        if (automationClearJob?.isActive == true) return
+        automationClearJob = scope.launch {
+            kotlinx.coroutines.delay(2_000L)
+            clearAutomationPresence()
+        }
+    }
+
+    private fun cancelAutomationClear() {
+        automationClearJob?.cancel()
+        automationClearJob = null
+    }
+
+    private fun clearAutomationPresence() {
+        val target = automationTarget ?: return
+        if (!snapshot.enabled || snapshot.activePresetId != target) {
+            automationTarget = null
+            automationTargetActivityKey = null
+            lastAutomationKey = null
+            return
+        }
+        AppLog.d("AUTO", "evento encerrado · removendo RPC automático")
+        automationTarget = null
+        automationTargetActivityKey = null
+        lastAutomationKey = null
+        scope.launch { app.repository.setEnabled(false) }
     }
 
     private fun eventPriority(event: AutomationNode): Pair<Int, String> {
@@ -246,6 +284,8 @@ class PresenceService : Service() {
         lastSignature = "stopping"
         mediaJob?.cancel()
         mediaJob = null
+        automationClearJob?.cancel()
+        automationClearJob = null
         scope.launch {
             app.discord.stopAndWait()
             stopSelf()
@@ -529,6 +569,7 @@ class PresenceService : Service() {
         mediaJob?.cancel()
         lyricsJob?.cancel()
         automationRetryJob?.cancel()
+        automationClearJob?.cancel()
         app.discord.stop()
         scope.cancel()
         super.onDestroy()
