@@ -46,7 +46,9 @@ fun AppearanceScreen(
     onBack: () -> Unit,
     onTheme: (Boolean) -> Unit,
     onTilt: (Boolean) -> Unit,
-    onArtworkBackground: (Boolean) -> Unit
+    onArtworkBackground: (Boolean) -> Unit,
+    onFreezeGifs: (Boolean) -> Unit,
+    onFreezeGifsEverywhere: (Boolean) -> Unit
 ) {
     val scrollState = rememberScrollState()
     val headerCollapse = rememberHeaderCollapse(scrollState)
@@ -149,9 +151,76 @@ fun AppearanceScreen(
                 RichSwitch(data.showArtworkBackground, onArtworkBackground)
             }
         }
+        Spacer(Modifier.height(12.dp))
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            color = RichXColors.Surface,
+            shape = RoundedCornerShape(24.dp),
+            padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Parar animação dos GIFs",
+                        color = RichXColors.TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "Congela os GIFs animados nas imagens do app",
+                        color = RichXColors.TextSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+                RichSwitch(data.freezeGifs, onFreezeGifs)
+            }
+            if (data.freezeGifs) {
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FreezeScopeOption(
+                        title = "Todo o aplicativo",
+                        selected = data.freezeGifsEverywhere,
+                        modifier = Modifier.weight(1f)
+                    ) { onFreezeGifsEverywhere(true) }
+                    FreezeScopeOption(
+                        title = "Só na tela inicial",
+                        selected = !data.freezeGifsEverywhere,
+                        modifier = Modifier.weight(1f)
+                    ) { onFreezeGifsEverywhere(false) }
+                }
+            }
+        }
         Spacer(Modifier.height(40.dp))
     }
 }
+}
+
+@Composable
+private fun FreezeScopeOption(
+    title: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (selected) RichXColors.TextPrimary else RichXColors.SurfaceSoft)
+            .border(1.dp, if (selected) RichXColors.TextPrimary else RichXColors.Stroke, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            title,
+            color = if (selected) RichXColors.Bg else RichXColors.TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable

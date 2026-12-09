@@ -176,6 +176,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setArtworkBackground(enabled) }
     }
 
+    fun setFreezeGifs(enabled: Boolean) {
+        viewModelScope.launch { repository.setFreezeGifs(enabled) }
+    }
+
+    fun setFreezeGifsEverywhere(allScreens: Boolean) {
+        viewModelScope.launch { repository.setFreezeGifsEverywhere(allScreens) }
+    }
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun setLightTheme(light: Boolean) {

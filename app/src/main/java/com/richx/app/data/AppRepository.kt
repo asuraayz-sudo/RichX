@@ -107,6 +107,10 @@ class AppRepository(private val context: Context) {
 
     suspend fun setArtworkBackground(enabled: Boolean) = update { it.copy(showArtworkBackground = enabled) }
 
+    suspend fun setFreezeGifs(enabled: Boolean) = update { it.copy(freezeGifs = enabled) }
+
+    suspend fun setFreezeGifsEverywhere(allScreens: Boolean) = update { it.copy(freezeGifsEverywhere = allScreens) }
+
     suspend fun setLightTheme(light: Boolean) = update { it.copy(lightTheme = light) }
 
     suspend fun exportBackup(uri: Uri, data: AppData): Result<Unit> = withContext(Dispatchers.IO) {

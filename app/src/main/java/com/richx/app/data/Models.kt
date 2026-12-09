@@ -128,6 +128,8 @@ data class AppData(
     val presenceStartedAt: Long? = null,
     val tilt3d: Boolean = true,
     val showArtworkBackground: Boolean = true,
+    val freezeGifs: Boolean = false,
+    val freezeGifsEverywhere: Boolean = false,
     val lightTheme: Boolean = false,
     val onboarded: Boolean = false,
     val automation: AutomationGraph = AutomationGraph()

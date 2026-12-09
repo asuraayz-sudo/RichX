@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +76,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -99,6 +100,26 @@ import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.formatDate
 import com.richx.app.util.shortId
+
+val RichXCloudIcon: ImageVector = ImageVector.Builder(
+    name = "RichXCloud",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f
+).apply {
+    path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+        moveTo(10f, 6f); lineTo(14f, 6f); lineTo(14f, 7f); lineTo(16f, 7f)
+        lineTo(16f, 9f); lineTo(17f, 9f); lineTo(17f, 12f); lineTo(18f, 12f)
+        lineTo(18f, 16f); lineTo(18f, 17f); lineTo(16f, 17f); lineTo(16f, 18f)
+        lineTo(8f, 18f); lineTo(8f, 17f); lineTo(6f, 17f); lineTo(6f, 16f)
+        lineTo(5f, 16f); lineTo(5f, 14f); lineTo(4f, 14f); lineTo(4f, 11f)
+        lineTo(5f, 11f); lineTo(5f, 9f); lineTo(6f, 9f); lineTo(6f, 7f)
+        lineTo(7f, 7f); lineTo(7f, 6f); close()
+        moveTo(9f, 10f); lineTo(11f, 10f); lineTo(11f, 15f); lineTo(9f, 15f); close()
+        moveTo(14f, 10f); lineTo(16f, 10f); lineTo(16f, 15f); lineTo(14f, 15f); close()
+    }
+}.build()
 
 @Composable
 fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = RichXColors.TextPrimary) {
@@ -701,7 +722,7 @@ fun RichXBottomBar(
 ) {
     val items = listOf(
         NavItem("home", Icons.Filled.Home, "Início"),
-        NavItem("presets", Icons.Filled.Search, "Presets"),
+        NavItem("presets", RichXCloudIcon, "Presets"),
         NavItem("accounts", Icons.Filled.Person, "Contas"),
         NavItem("settings", Icons.Filled.Settings, "Ajustes")
     )

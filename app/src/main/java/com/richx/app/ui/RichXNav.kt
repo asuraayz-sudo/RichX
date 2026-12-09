@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +38,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import coil.compose.LocalImageLoader
+import com.richx.app.RichXApp
 import com.richx.app.ui.components.NowPlayingPill
 import com.richx.app.ui.components.RichXBottomBar
 import com.richx.app.ui.motion.reveal
@@ -62,7 +66,11 @@ fun RichXRoot() {
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val topLevel = setOf("home", "presets", "accounts", "settings")
-
+    val app = context.applicationContext as RichXApp
+    val animatedImageLoader = LocalImageLoader.current
+    val staticImageLoader = remember(app) { app.staticImageLoader }
+    val freezeAllGifs = data.freezeGifs && data.freezeGifsEverywhere
+    val freezeHomeGifs = data.freezeGifs && !data.freezeGifsEverywhere
 
     val toggleEnabled: (Boolean) -> Unit = { want ->
         if (!want) {
@@ -76,6 +84,9 @@ fun RichXRoot() {
         }
     }
 
+    CompositionLocalProvider(
+        LocalImageLoader provides if (freezeAllGifs) staticImageLoader else animatedImageLoader
+    ) {
     Box(Modifier.fillMaxSize().background(RichXColors.Bg)) {
         NavHost(
             navController = navController,
@@ -107,18 +118,21 @@ fun RichXRoot() {
             }
         ) {
             composable("home") {
-                HomeScreen(
-                    data = data,
-                    connection = connection,
-                    onOpenDiscord = { navController.navigate("discord") },
-                    onOpenPresets = { navController.navigate("presets") },
-                    onOpenEditor = { id -> navController.navigate("editor?presetId=$id") },
-                    onApplyPreset = viewModel::applyPreset,
-                    onStop = viewModel::stopPresence,
-                    onOpenAccounts = { navController.navigate("accounts") },
-                    onNewPreset = { navController.navigate("editor") },
-                    onToggleEnabled = toggleEnabled
-                )
+                CompositionLocalProvider(
+                    LocalImageLoader provides if (freezeHomeGifs) staticImageLoader else animatedImageLoader
+                ) {
+                    HomeScreen(
+                        data = data,
+                        connection = connection,
+                        onOpenDiscord = { navController.navigate("discord") },
+                        onOpenEditor = { id -> navController.navigate("editor?presetId=$id") },
+                        onApplyPreset = viewModel::applyPreset,
+                        onStop = viewModel::stopPresence,
+                        onOpenAccounts = { navController.navigate("accounts") },
+                        onNewPreset = { navController.navigate("editor") },
+                        onToggleEnabled = toggleEnabled
+                    )
+                }
             }
 
             composable("presets") {
@@ -174,7 +188,9 @@ fun RichXRoot() {
                         (context as? Activity)?.recreate()
                     },
                     onTilt = viewModel::setTilt,
-                    onArtworkBackground = viewModel::setArtworkBackground
+                    onArtworkBackground = viewModel::setArtworkBackground,
+                    onFreezeGifs = viewModel::setFreezeGifs,
+                    onFreezeGifsEverywhere = viewModel::setFreezeGifsEverywhere
                 )
             }
 
@@ -275,4 +291,5 @@ fun RichXRoot() {
             }
         }
     }
+}
 }

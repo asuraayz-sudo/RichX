@@ -15,6 +15,12 @@ class RichXApp : Application(), ImageLoaderFactory {
     lateinit var discord: DiscordManager
         private set
 
+    val staticImageLoader: ImageLoader by lazy {
+        ImageLoader.Builder(this)
+            .crossfade(true)
+            .build()
+    }
+
     override fun onCreate() {
         super.onCreate()
         repository = AppRepository(this)

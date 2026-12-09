@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -72,7 +71,6 @@ fun HomeScreen(
     data: AppData,
     connection: DiscordManager.State,
     onOpenDiscord: () -> Unit,
-    onOpenPresets: () -> Unit,
     onOpenEditor: (String) -> Unit,
     onApplyPreset: (String) -> Unit,
     onStop: () -> Unit,
@@ -218,52 +216,6 @@ fun HomeScreen(
                             ) {
                                 Text("Criar preset", color = RichXColors.Bg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
-                        }
-                    )
-                }
-            }
-
-            item {
-                Spacer(Modifier.height(4.dp))
-                SectionHeader("Seus presets") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable(onClick = onOpenPresets)
-                    ) {
-                        Text("ver todos", color = RichXColors.TextSecondary, fontSize = 13.sp)
-                    }
-                }
-            }
-
-            if (data.presets.isEmpty()) {
-                item {
-                    EmptyState(
-                        title = "Crie seu primeiro card",
-                        subtitle = "Detalhes, imagens, botões e status personalizado em um só lugar.",
-                        action = {
-                            Row(
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(RichXColors.TextPrimary)
-                                    .pressable(onClick = onNewPreset)
-                                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Novo preset", color = RichXColors.Bg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            }
-                        }
-                    )
-                }
-            } else {
-                itemsIndexed(data.presets.take(2), key = { _, p -> p.id }) { index, preset ->
-                    PresetCard(
-                        preset = preset,
-                        modifier = Modifier.reveal(index + 5),
-                        isActive = data.enabled && preset.id == data.activePresetId,
-                        tiltEnabled = data.tilt3d,
-                        onOpen = { onOpenEditor(preset.id) },
-                        onToggle = {
-                            if (data.enabled && preset.id == data.activePresetId) onStop() else onApplyPreset(preset.id)
                         }
                     )
                 }
