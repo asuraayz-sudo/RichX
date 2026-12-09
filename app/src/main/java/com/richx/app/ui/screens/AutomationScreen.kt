@@ -329,6 +329,7 @@ fun AutomationScreen(
                 .requiredSize(2000.dp)
         } else {
             Modifier
+                .size(2000.dp)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -336,7 +337,6 @@ fun AutomationScreen(
                     translationY = pan.y
                     transformOrigin = TransformOrigin(0f, 0f)
                 }
-                .requiredSize(2000.dp)
         }
         CompositionLocalProvider(LocalDensity provides contentDensity) {
             Box(contentModifier) {
