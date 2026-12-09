@@ -125,6 +125,7 @@ class DiscordManager {
     private var reconnectAttempts = 0
     private var ownPresetName = ""
     private var ownActivityName = ""
+    private var sessions: List<JsonObject> = emptyList()
 
     fun apply(account: Account, preset: Preset, startedAt: Long) {
         val newToken = normalizeToken(account.token)
@@ -192,6 +193,7 @@ class DiscordManager {
         sequence = null
         lastPresencePayload = null
         _self.value = null
+        sessions = emptyList()
         _accountActivities.value = emptyList()
         _state.value = State.Idle
     }
@@ -206,7 +208,27 @@ class DiscordManager {
         )
     }
 
-    private fun publishPresenceActivities(source: List<JsonObject>) {
+    private fun publishSessions() {
+        val merged = LinkedHashMap<String, JsonObject>()
+        for (session in sessions) {
+            val list = session["activities"]?.jsonArray ?: continue
+            for (element in list) {
+                val activity = element.jsonObject
+                val type = activity["type"]?.jsonPrimitive?.intOrNull ?: 0
+                if (type == 4) continue
+                val name = activity["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val appId = activity["application_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                merged.putIfAbsent("$type|$name|$appId", activity)
+            }
+        }
+        publishActivities(merged.values.toList())
+    }
+
+    private fun publishPresenceFallback(source: List<JsonObject>) {
+        publishActivities(source)
+    }
+
+    private fun publishActivities(source: List<JsonObject>) {
         val activities = parseActivities(source).map { activity ->
             if (activity.name == ownActivityName && ownPresetName.isNotBlank()) {
                 activity.copy(cardName = ownPresetName)
@@ -318,16 +340,32 @@ class DiscordManager {
                         }
                         _self.value = self
                         _state.value = State.Connected(self?.tag ?: "Discord")
+                        val readySessions = payload["d"]?.jsonObject?.get("sessions")
+                            ?.jsonArray?.map { it.jsonObject }.orEmpty()
+                        if (readySessions.isNotEmpty()) {
+                            sessions = readySessions.filterNot {
+                                it["session_id"]?.jsonPrimitive?.contentOrNull == "all"
+                            }
+                            publishSessions()
+                        }
                         sendPresence()
+                    }
+
+                    "SESSIONS_REPLACE" -> {
+                        val replaced = payload["d"]?.jsonArray?.map { it.jsonObject }.orEmpty()
+                        sessions = replaced.filterNot {
+                            it["session_id"]?.jsonPrimitive?.contentOrNull == "all"
+                        }
+                        if (sessions.isNotEmpty()) publishSessions() else publishPresenceFallback(emptyList())
                     }
 
                     "PRESENCE_UPDATE" -> {
                         val d = payload["d"]?.jsonObject ?: return
                         val userId = d["user"]?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull
                         val selfId = _self.value?.id
-                        if (selfId != null && userId == selfId) {
+                        if (selfId != null && userId == selfId && sessions.isEmpty()) {
                             val list = d["activities"]?.jsonArray?.map { it.jsonObject }.orEmpty()
-                            publishPresenceActivities(list)
+                            publishPresenceFallback(list)
                         }
                     }
 
@@ -339,9 +377,9 @@ class DiscordManager {
                             ?.firstOrNull {
                                 it["user"]?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull == selfId
                             }
-                        if (presence != null) {
+                        if (presence != null && sessions.isEmpty()) {
                             val list = presence["activities"]?.jsonArray?.map { it.jsonObject }.orEmpty()
-                            publishPresenceActivities(list)
+                            publishPresenceFallback(list)
                         }
                     }
                 }
