@@ -909,7 +909,7 @@ class DiscordManager {
         private const val GATEWAY_URL = "wss://gateway.discord.gg/?v=10&encoding=json"
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-        private const val PRESENCE_COOLDOWN_MS = 4_500L
+        private const val PRESENCE_COOLDOWN_MS = 4_100L
         private const val OP_DISPATCH = 0
         private const val OP_HEARTBEAT = 1
         private const val OP_IDENTIFY = 2

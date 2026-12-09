@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.richx.app.RichXApp
+import com.richx.app.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -23,6 +24,7 @@ class AutomationBootReceiver : BroadcastReceiver() {
                 val wanted = (data.enabled && data.activeAccount != null && data.activePreset != null) ||
                     (data.automation.enabled && data.automation.autoStart &&
                         data.automation.links.isNotEmpty() && data.activeAccount != null)
+                AppLog.d("SVC", "receiver ${intent.action} · automacao=$wanted")
                 if (wanted) PresenceService.start(appContext)
             } finally {
                 pending.finish()

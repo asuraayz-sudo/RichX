@@ -56,6 +56,7 @@ class PresenceService : Service() {
     private var lastSignature: String? = null
     private var lastAutomationKey: String? = null
     private var lastAutomationAt = 0L
+    private var automationRetryJob: Job? = null
     private var automationTarget: String? = null
     private var automationTargetActivityKey: String? = null
     private var snapshot: AppData = AppData()
@@ -66,6 +67,7 @@ class PresenceService : Service() {
     override fun onCreate() {
         super.onCreate()
         app = application as RichXApp
+        AppLog.d("SVC", "PresenceService iniciado")
         createChannel()
         goForeground(buildNotification("Iniciando…", "Conectando ao Discord"))
         stateJob = scope.launch {
@@ -86,7 +88,7 @@ class PresenceService : Service() {
         lyricsJob = scope.launch {
             while (isActive) {
                 runCatching { syncLyrics() }
-                kotlinx.coroutines.delay(250L)
+                kotlinx.coroutines.delay(100L)
             }
         }
     }
@@ -160,11 +162,22 @@ class PresenceService : Service() {
             }
             val key = "$activityKey|${event.id}|$target"
             if (key == lastAutomationKey) return
-            lastAutomationKey = key
-            if (snapshot.enabled && target == snapshot.activePresetId) return
+            if (snapshot.enabled && target == snapshot.activePresetId) {
+                lastAutomationKey = key
+                return
+            }
             val now = System.currentTimeMillis()
-            if (now - lastAutomationAt < 5_000L) return
+            if (now - lastAutomationAt < 1_000L) {
+                if (automationRetryJob?.isActive != true) {
+                    automationRetryJob = scope.launch {
+                        kotlinx.coroutines.delay(1_000L)
+                        evaluateAutomation(app.discord.accountActivities.value)
+                    }
+                }
+                return
+            }
             lastAutomationAt = now
+            lastAutomationKey = key
             automationTarget = target
             automationTargetActivityKey = activityKey
             AppLog.d("AUTO", "RPC casou · ${match.label} · ${activity.name} (${activity.cardName}) → $target")
@@ -394,7 +407,7 @@ class PresenceService : Service() {
         val line = lyrics.lineAt(progress) ?: run { restoreLyrics(); return }
         val text = line.text.ifBlank { "♪" }.take(128)
         if (text == lyricsLastLine) return
-        if (now - lyricsLastSentAt < 4_200L) return
+        if (now - lyricsLastSentAt < 4_100L) return
         lyricsLastLine = text
         lyricsLastSentAt = now
         lyricsOverrideActive = true
@@ -515,10 +528,12 @@ class PresenceService : Service() {
     }
 
     override fun onDestroy() {
+        AppLog.d("SVC", "PresenceService destruído")
         dataJob?.cancel()
         stateJob?.cancel()
         mediaJob?.cancel()
         lyricsJob?.cancel()
+        automationRetryJob?.cancel()
         app.discord.stop()
         scope.cancel()
         super.onDestroy()
