@@ -48,7 +48,8 @@ fun AppearanceScreen(
     onTilt: (Boolean) -> Unit,
     onArtworkBackground: (Boolean) -> Unit,
     onFreezeGifs: (Boolean) -> Unit,
-    onFreezeGifsEverywhere: (Boolean) -> Unit
+    onFreezeGifsEverywhere: (Boolean) -> Unit,
+    onProfileBannerBackground: (Boolean) -> Unit
 ) {
     val scrollState = rememberScrollState()
     val headerCollapse = rememberHeaderCollapse(scrollState)
@@ -189,6 +190,31 @@ fun AppearanceScreen(
                         modifier = Modifier.weight(1f)
                     ) { onFreezeGifsEverywhere(false) }
                 }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            color = RichXColors.Surface,
+            shape = RoundedCornerShape(24.dp),
+            padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Banner do Discord no perfil",
+                        color = RichXColors.TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "Usa o banner da conta como fundo do card de identidade",
+                        color = RichXColors.TextSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+                RichSwitch(data.profileBannerBackground, onProfileBannerBackground)
             }
         }
         Spacer(Modifier.height(40.dp))

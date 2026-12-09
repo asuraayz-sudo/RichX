@@ -76,7 +76,8 @@ fun HomeScreen(
     onStop: () -> Unit,
     onOpenAccounts: () -> Unit,
     onNewPreset: () -> Unit,
-    onToggleEnabled: (Boolean) -> Unit
+    onToggleEnabled: (Boolean) -> Unit,
+    profileBannerBackground: Boolean
 ) {
     val account = data.activeAccount
     val activePreset = data.activePreset
@@ -125,6 +126,7 @@ fun HomeScreen(
                         account = account,
                     modifier = Modifier.reveal(0),
                     tiltEnabled = data.tilt3d,
+                    showBanner = profileBannerBackground,
                     onClick = onOpenAccounts
                 )
             }

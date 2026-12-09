@@ -494,7 +494,8 @@ fun IdentityCard(
     account: Account?,
     tiltEnabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBanner: Boolean = false
 ) {
     val shape = RoundedCornerShape(26.dp)
     Box(
@@ -507,6 +508,35 @@ fun IdentityCard(
             .background(RichXColors.SurfaceSoft)
 
     ) {
+        if (showBanner) {
+            val banner = account?.bannerUrl
+            if (banner != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.58f)
+                        .align(Alignment.TopCenter)
+                ) {
+                    AsyncImage(
+                        model = banner,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.20f),
+                                    0.55f to Color.Transparent,
+                                    1f to RichXColors.SurfaceSoft
+                                )
+                            )
+                    )
+                }
+            }
+        }
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MonoLabel(

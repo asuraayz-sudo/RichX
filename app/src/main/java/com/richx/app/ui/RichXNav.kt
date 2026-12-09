@@ -130,7 +130,8 @@ fun RichXRoot() {
                         onStop = viewModel::stopPresence,
                         onOpenAccounts = { navController.navigate("accounts") },
                         onNewPreset = { navController.navigate("editor") },
-                        onToggleEnabled = toggleEnabled
+                        onToggleEnabled = toggleEnabled,
+                        profileBannerBackground = data.profileBannerBackground
                     )
                 }
             }
@@ -190,7 +191,8 @@ fun RichXRoot() {
                     onTilt = viewModel::setTilt,
                     onArtworkBackground = viewModel::setArtworkBackground,
                     onFreezeGifs = viewModel::setFreezeGifs,
-                    onFreezeGifsEverywhere = viewModel::setFreezeGifsEverywhere
+                    onFreezeGifsEverywhere = viewModel::setFreezeGifsEverywhere,
+                    onProfileBannerBackground = viewModel::setProfileBannerBackground
                 )
             }
 

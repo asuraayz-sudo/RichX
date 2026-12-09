@@ -184,6 +184,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setFreezeGifsEverywhere(allScreens) }
     }
 
+    fun setProfileBannerBackground(enabled: Boolean) {
+        viewModelScope.launch { repository.setProfileBannerBackground(enabled) }
+    }
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun setLightTheme(light: Boolean) {

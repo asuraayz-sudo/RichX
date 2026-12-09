@@ -130,6 +130,7 @@ data class AppData(
     val showArtworkBackground: Boolean = true,
     val freezeGifs: Boolean = false,
     val freezeGifsEverywhere: Boolean = false,
+    val profileBannerBackground: Boolean = false,
     val lightTheme: Boolean = false,
     val onboarded: Boolean = false,
     val automation: AutomationGraph = AutomationGraph()

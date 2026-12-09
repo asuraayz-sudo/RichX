@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -40,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +85,8 @@ fun PresetEditorScreen(
     val key = existing?.id ?: "new"
     var draft by remember(key) { mutableStateOf(existing ?: Preset()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var editingDuration by remember { mutableStateOf(false) }
+    var durationInput by remember { mutableStateOf("") }
     var pickTarget by remember { mutableStateOf("") }
     val context = LocalContext.current
 
@@ -141,6 +147,45 @@ fun PresetEditorScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) {
+                    Text("Cancelar", color = RichXColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    if (editingDuration) {
+        AlertDialog(
+            onDismissRequest = { editingDuration = false },
+            containerColor = RichXColors.SurfaceElevated,
+            title = { Text("Duração da mídia", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column {
+                    Text(
+                        "Digite no formato MM:SS ou HH:MM:SS.",
+                        color = RichXColors.TextSecondary,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = durationInput,
+                        onValueChange = { durationInput = it },
+                        singleLine = true,
+                        label = { Text("MM:SS ou HH:MM:SS") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val parsed = parseMediaDuration(durationInput)
+                    if (parsed != null) {
+                        draft = draft.copy(mediaDurationSeconds = parsed.coerceIn(0, 14400))
+                        editingDuration = false
+                    }
+                }) { Text("Aplicar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingDuration = false }) {
                     Text("Cancelar", color = RichXColors.TextSecondary)
                 }
             }
@@ -239,7 +284,18 @@ fun PresetEditorScreen(
                             color = RichXColors.TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .pointerInput(draft.mediaDurationSeconds) {
+                                    detectTapGestures(
+                                        onDoubleTap = {
+                                            durationInput = formatMediaDuration(draft.mediaDurationSeconds)
+                                            editingDuration = true
+                                        }
+                                    )
+                                }
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
                         )
                     }
                     Slider(
@@ -386,6 +442,18 @@ private fun formatMediaDuration(totalSeconds: Int): String {
     } else {
         "%02d:%02d".format(minutes, rest)
     }
+}
+
+private fun parseMediaDuration(text: String): Int? {
+    val parts = text.trim().split(":")
+    if (parts.isEmpty() || parts.size > 3) return null
+    if (parts.any { it.isBlank() || !it.all(Char::isDigit) }) return null
+    var total = 0L
+    for (part in parts) {
+        total = total * 60 + part.toLong()
+        if (total > 14400) return null
+    }
+    return total.toInt()
 }
 
 @Composable
