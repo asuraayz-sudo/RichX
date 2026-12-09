@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
+import com.richx.app.ui.components.GifAsyncImage
 import com.richx.app.data.AppData
 import com.richx.app.discord.DiscordManager
 import com.richx.app.ui.components.ArtTile
@@ -171,7 +171,7 @@ fun DiscordScreen(
                 Box(Modifier.fillMaxWidth().height(188.dp)) {
                     val banner = account?.bannerUrl
                     if (banner != null) {
-                        AsyncImage(
+                        GifAsyncImage(
                             model = banner,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
@@ -211,7 +211,7 @@ fun DiscordScreen(
                             .background(RichXColors.SurfaceSoft)
                     ) {
                         if (account != null) {
-                            AsyncImage(
+                            GifAsyncImage(
                                 model = account.avatarUrl,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,

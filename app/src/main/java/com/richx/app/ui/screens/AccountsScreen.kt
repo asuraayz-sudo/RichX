@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
+import com.richx.app.ui.components.GifAsyncImage
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
 import com.richx.app.discord.DiscordMfaRequired
@@ -450,7 +450,7 @@ fun AccountsScreen(
                                 .background(RichXColors.SurfaceSoft)
                                 .border(1.dp, if (active) RichXColors.TextPrimary.copy(alpha = 0.65f) else RichXColors.Stroke, CircleShape)
                         ) {
-                            AsyncImage(
+                            GifAsyncImage(
                                 model = account.avatarUrl,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,

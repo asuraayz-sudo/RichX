@@ -62,7 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
+import com.richx.app.ui.components.GifAsyncImage
 import com.richx.app.data.AppData
 import com.richx.app.ui.components.ArtIllustration
 import com.richx.app.ui.components.GlassCard
@@ -168,7 +168,7 @@ fun SettingsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     if (account != null) {
-                        AsyncImage(
+                        GifAsyncImage(
                             model = account.avatarUrl,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,

@@ -88,7 +88,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.richx.app.R
 import com.richx.app.data.Account
 import com.richx.app.data.Preset
@@ -226,7 +225,7 @@ fun ArtTile(
         contentAlignment = Alignment.Center
     ) {
         if (url.isNotBlank()) {
-            AsyncImage(
+            GifAsyncImage(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
@@ -528,7 +527,7 @@ fun IdentityCard(
                         .background(RichXColors.Surface)
                 ) {
                     if (account != null) {
-                        AsyncImage(
+                        GifAsyncImage(
                             model = account.avatarUrl,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
