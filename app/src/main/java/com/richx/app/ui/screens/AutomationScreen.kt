@@ -311,10 +311,7 @@ fun AutomationScreen(
                     detectTransformGestures { centroid, panChange, zoom, _ ->
                         val next = (previewScale * zoom).coerceIn(0.02f, 3f)
                         val factor = next / previewScale
-                        val pivot = if (canvasSize.width > 0) {
-                            Offset(canvasSize.width / 2f, canvasSize.height / 2f)
-                        } else centroid
-                        pan = pivot + (pan - pivot) * factor + panChange
+                        pan = centroid + (pan - centroid) * factor + panChange
                         previewScale = next
                     }
                 }
