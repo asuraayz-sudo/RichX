@@ -448,7 +448,7 @@ fun AutomationScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CircleIconButton(Icons.Filled.ArrowBack, saveAndExit)
+            CircleIconButton(Icons.Filled.ArrowBack, onClick = { saveAndExit() })
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
                     "Automatizar",
@@ -466,7 +466,7 @@ fun AutomationScreen(
             }
             RichSwitch(enabled, { enabled = it })
             Spacer(Modifier.width(6.dp))
-            CircleIconButton(Icons.Filled.Check, onClick = saveAndExit)
+            CircleIconButton(Icons.Filled.Check, onClick = { saveAndExit() })
         }
 
         if (linkFrom != null) {
