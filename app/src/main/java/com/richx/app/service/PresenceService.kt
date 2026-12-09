@@ -397,7 +397,9 @@ class PresenceService : Service() {
             return
         }
         val activities = app.discord.accountActivities.value
-        val activity = activities.firstOrNull { !it.own && it.type == 2 && it.details.isNotBlank() }
+        val activity = activities
+            .filter { !it.own && it.type == 2 && it.details.isNotBlank() }
+            .maxByOrNull { maxOf(it.startedAt, it.endsAt) }
         if (activity == null) {
             restoreLyrics()
             return

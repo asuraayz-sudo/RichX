@@ -8,6 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URLEncoder
+import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 
 data class LyricLine(val timeMs: Long, val text: String)
@@ -85,12 +86,38 @@ object LyricsRepository {
         val array = runCatching { JSONArray(body) }.getOrNull() ?: return null
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
+            val trackName = item.optString("trackName")
+            val artistName = item.optString("artistName")
+            if (!titleMatches(title, trackName)) continue
+            if (artist.isNotBlank() && !artistMatches(artist, artistName)) continue
             val synced = item.optString("syncedLyrics").orEmpty()
             if (synced.isBlank()) continue
             val lyrics = parseLrc(synced, "LRCLIB")
             if (lyrics.lines.isNotEmpty()) return lyrics
         }
         return null
+    }
+
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase()
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+
+    private fun titleMatches(requested: String, candidate: String): Boolean {
+        val a = normalize(requested)
+        val b = normalize(candidate)
+        if (a.isBlank() || b.isBlank()) return false
+        return a == b || b.startsWith("$a ") || b.endsWith(" $a") ||
+            a.startsWith("$b ") || a.endsWith(" $b")
+    }
+
+    private fun artistMatches(requested: String, candidate: String): Boolean {
+        val a = normalize(requested)
+        val b = normalize(candidate)
+        if (a.isBlank() || b.isBlank()) return false
+        return a == b || b.contains(a) || a.contains(b)
     }
 
     private fun fetchLyricsOvh(title: String, artist: String, durationMs: Long): Lyrics? {
