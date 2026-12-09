@@ -451,6 +451,7 @@ class PresenceService : Service() {
         val line = lyrics.lineAt(progress) ?: run { restoreLyrics(); return }
         val text = line.text.ifBlank { "♪" }.take(128)
         if (text == lyricsLastLine) return
+        if (presenceStopping || !snapshot.enabled) return
         lyricsLastLine = text
         lyricsOverrideActive = true
         app.discord.apply(account, base.copy(state = text), appliedStartedAt)
