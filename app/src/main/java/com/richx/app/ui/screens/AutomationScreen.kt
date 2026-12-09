@@ -81,7 +81,7 @@ private val EventWidth = 256.dp
 private val RpcWidth = 192.dp
 private val EventAnchorY = 22.dp
 private val RpcAnchorY = 46.dp
-private val Fields = listOf("name" to "Nome do RPC", "details" to "Detalhes", "state" to "Estado")
+private val Fields = listOf("name" to "Nome da atividade", "details" to "Detalhes", "state" to "Estado")
 private val EventTypes = listOf(2 to "Ouvindo", 0 to "Jogando", 3 to "Assistindo", 1 to "Transmitindo")
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -65,6 +65,7 @@ class PresenceService : Service() {
             app.repository.data.collectLatest { data ->
                 snapshot = data
                 sync(data)
+                evaluateAutomation(app.discord.accountActivities.value)
             }
         }
         automationJob = scope.launch {
