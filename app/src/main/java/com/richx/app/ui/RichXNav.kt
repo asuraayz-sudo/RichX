@@ -42,6 +42,7 @@ import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.screens.AccountsScreen
 import com.richx.app.ui.screens.DiscordScreen
 import com.richx.app.ui.screens.AppearanceScreen
+import com.richx.app.ui.screens.AutomationScreen
 import com.richx.app.ui.screens.HomeScreen
 import com.richx.app.ui.screens.LogsScreen
 import com.richx.app.ui.screens.PresetEditorScreen
@@ -150,8 +151,17 @@ fun RichXRoot() {
                     onOpenAccounts = { navController.navigate("accounts") },
                     onOpenPresets = { navController.navigate("presets") },
                     onOpenLogs = { navController.navigate("logs") },
+                    onOpenAutomation = { navController.navigate("automation") },
                     onExportBackup = viewModel::exportBackup,
                     onImportBackup = viewModel::importBackup
+                )
+            }
+
+            composable("automation") {
+                AutomationScreen(
+                    data = data,
+                    onBack = { navController.popBackStack() },
+                    onSave = viewModel::saveAutomation
                 )
             }
 

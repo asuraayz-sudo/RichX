@@ -17,7 +17,10 @@ import com.richx.app.MainActivity
 import com.richx.app.R
 import com.richx.app.RichXApp
 import com.richx.app.data.AppData
+import com.richx.app.data.AutomationNode
 import com.richx.app.data.Preset
+import com.richx.app.media.MediaWatcher
+import com.richx.app.media.NowPlaying
 import com.richx.app.util.AppLog
 import com.richx.app.discord.DEFAULT_RICHX_APP_ID
 import com.richx.app.discord.DiscordManager
@@ -26,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -38,7 +42,9 @@ class PresenceService : Service() {
     private var dataJob: Job? = null
     private var stateJob: Job? = null
     private var mediaJob: Job? = null
+    private var automationJob: Job? = null
     private var lastSignature: String? = null
+    private var lastAutomationKey: String? = null
     private var snapshot: AppData = AppData()
     private var foregroundStarted = false
 
@@ -60,6 +66,54 @@ class PresenceService : Service() {
                 sync(data)
             }
         }
+        automationJob = scope.launch {
+            MediaWatcher.now.collect { now -> evaluateAutomation(now) }
+        }
+    }
+
+    private fun evaluateAutomation(now: NowPlaying?) {
+        val graph = snapshot.automation
+        if (now == null) {
+            lastAutomationKey = null
+            return
+        }
+        if (!graph.enabled || graph.links.isEmpty() || !snapshot.enabled) return
+        val mediaKey = listOf(now.packageName, now.title, now.artist, now.album).joinToString("|")
+        for (event in graph.nodes.filter { it.isEvent }) {
+            if (!eventMatches(event, now)) continue
+            val target = graph.links
+                .filter { it.from == event.id }
+                .mapNotNull { link -> graph.nodes.firstOrNull { it.id == link.to && !it.isEvent }?.presetId }
+                .firstOrNull { id -> snapshot.presets.any { it.id == id } }
+            if (target == null) continue
+            val key = "$mediaKey|${event.id}|$target"
+            if (key == lastAutomationKey) return
+            lastAutomationKey = key
+            AppLog.d("AUTO", "evento casou · ${now.title} — ${now.artist} → ${target}")
+            scope.launch { app.repository.setActivePreset(target) }
+            return
+        }
+    }
+
+    private fun eventMatches(event: AutomationNode, now: NowPlaying): Boolean {
+        if (event.source.isNotBlank()) {
+            val source = event.source.trim()
+            val appMatches = now.appLabel.contains(source, ignoreCase = true) ||
+                now.packageName.contains(source, ignoreCase = true)
+            if (!appMatches) return false
+        }
+        val conditions = event.conditions.filter { it.text.isNotBlank() }
+        if (conditions.isEmpty()) return true
+        val results = conditions.map { condition ->
+            val value = when (condition.field) {
+                "artist" -> now.artist
+                "album" -> now.album
+                else -> now.title
+            }
+            if (condition.exact) value.equals(condition.text.trim(), ignoreCase = true)
+            else value.contains(condition.text.trim(), ignoreCase = true)
+        }
+        return if (event.matchAll) results.all { it } else results.any { it }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

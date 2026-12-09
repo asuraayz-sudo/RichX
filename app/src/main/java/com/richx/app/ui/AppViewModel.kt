@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.richx.app.RichXApp
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
+import com.richx.app.data.AutomationGraph
 import com.richx.app.data.Preset
 import com.richx.app.service.PresenceService
 import com.richx.app.util.Appearance
@@ -152,6 +153,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 repository.setActivePreset(preset.id)
                 startService()
             }
+        }
+    }
+
+    fun saveAutomation(graph: AutomationGraph) {
+        viewModelScope.launch {
+            repository.update { it.copy(automation = graph) }
         }
     }
 

@@ -77,6 +77,42 @@ data class Preset(
 }
 
 @Serializable
+data class AutomationCondition(
+    val field: String = "title",
+    val text: String = "",
+    val exact: Boolean = false
+)
+
+@Serializable
+data class AutomationNode(
+    val id: String = UUID.randomUUID().toString(),
+    val kind: String = "event",
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val activityType: Int = 2,
+    val source: String = "Spotify",
+    val matchAll: Boolean = true,
+    val conditions: List<AutomationCondition> = listOf(AutomationCondition()),
+    val presetId: String? = null
+) {
+    val isEvent: Boolean
+        get() = kind == "event"
+}
+
+@Serializable
+data class AutomationLink(
+    val from: String,
+    val to: String
+)
+
+@Serializable
+data class AutomationGraph(
+    val enabled: Boolean = true,
+    val nodes: List<AutomationNode> = emptyList(),
+    val links: List<AutomationLink> = emptyList()
+)
+
+@Serializable
 data class AppData(
     val accounts: List<Account> = emptyList(),
     val activeAccountId: String? = null,
@@ -86,7 +122,8 @@ data class AppData(
     val presenceStartedAt: Long? = null,
     val tilt3d: Boolean = true,
     val lightTheme: Boolean = false,
-    val onboarded: Boolean = false
+    val onboarded: Boolean = false,
+    val automation: AutomationGraph = AutomationGraph()
 ) {
     val activeAccount: Account?
         get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()

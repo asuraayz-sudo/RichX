@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -87,6 +88,7 @@ fun SettingsScreen(
     onOpenAccounts: () -> Unit,
     onOpenPresets: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenAutomation: () -> Unit,
     onExportBackup: (android.net.Uri, (Result<Unit>) -> Unit) -> Unit,
     onImportBackup: (android.net.Uri, (Result<AppData>) -> Unit) -> Unit
 ) {
@@ -368,6 +370,27 @@ fun SettingsScreen(
                         onClick = {
                             importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
                         }
+                    )
+                }
+            }
+        }
+
+        if (rowFilter("Automatizar") || rowFilter("Automação") || rowFilter("Eventos")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = RichXColors.Surface,
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.Refresh,
+                        title = "Automatizar",
+                        subtitle = "Troque o RPC quando um evento acontecer",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = onOpenAutomation
                     )
                 }
             }
