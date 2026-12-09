@@ -69,7 +69,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -527,13 +526,7 @@ fun IdentityCard(
                     Box(
                         Modifier
                             .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0.20f),
-                                    0.55f to Color.Transparent,
-                                    1f to RichXColors.SurfaceSoft
-                                )
-                            )
+                            .background(Color.Black.copy(alpha = 0.16f))
                     )
                 }
             }
