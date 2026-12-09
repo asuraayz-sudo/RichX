@@ -47,7 +47,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,7 +93,6 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 private val EventWidth = 256.dp
 private val RpcWidth = 192.dp
@@ -123,7 +121,6 @@ fun AutomationScreen(
     var autoStart by remember { mutableStateOf(data.automation.autoStart) }
     var scale by remember { mutableFloatStateOf(0.72f) }
     var previewScale by remember { mutableFloatStateOf(0.72f) }
-    var previewing by remember { mutableStateOf(false) }
     var pan by remember {
         mutableStateOf(with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) })
     }
@@ -267,12 +264,8 @@ fun AutomationScreen(
 
     BackHandler { saveAndExit() }
 
-    LaunchedEffect(previewScale, previewing) {
-        if (previewing) {
-            delay(160L)
-            scale = previewScale
-            previewing = false
-        }
+    fun commitZoom() {
+        if (previewScale != scale) scale = previewScale
     }
 
     val lyricsOutlets = links.mapNotNull { link ->
@@ -318,9 +311,11 @@ fun AutomationScreen(
                     detectTransformGestures { centroid, panChange, zoom, _ ->
                         val next = (previewScale * zoom).coerceIn(0.02f, 3f)
                         val factor = next / previewScale
-                        pan = centroid + (pan - centroid) * factor + panChange
+                        val pivot = if (canvasSize.width > 0) {
+                            Offset(canvasSize.width / 2f, canvasSize.height / 2f)
+                        } else centroid
+                        pan = pivot + (pan - pivot) * factor + panChange
                         previewScale = next
-                        previewing = true
                     }
                 }
         )
@@ -415,7 +410,7 @@ fun AutomationScreen(
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
                         onLyricsLinkStart = { startLink(node.id) },
-                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta) },
+                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (previewScale / scale)) },
                         onLyricsLinkEnd = { endLink() },
                         onLyricsLinkCancel = {
                             linkFrom = null
@@ -544,7 +539,6 @@ fun AutomationScreen(
                 .clickable {
                     scale = 0.72f
                     previewScale = 0.72f
-                    previewing = false
                     pan = with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) }
                 },
             contentAlignment = Alignment.Center
@@ -624,6 +618,7 @@ private fun EventNode(
     onMove: (Float, Float) -> Unit,
     onDelete: () -> Unit,
     onChange: (AutomationNode) -> Unit,
+    onEditStart: () -> Unit,
     onLinkStart: () -> Unit,
     onLinkDrag: (Offset) -> Unit,
     onLinkEnd: () -> Unit,
@@ -706,6 +701,7 @@ private fun EventNode(
                             onChange(node.copy(lyricsEnabled = enabling))
                         }
                     },
+                    onEditStart = onEditStart,
                     onChange = { updated ->
                         val list = node.conditions.toMutableList()
                         list[index] = updated
@@ -782,6 +778,7 @@ private fun ConditionRow(
     showLyricsButton: Boolean = false,
     lyricsEnabled: Boolean = false,
     onToggleLyrics: (() -> Unit)? = null,
+    onEditStart: (() -> Unit)? = null,
     onChange: (AutomationCondition) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -876,7 +873,8 @@ private fun ConditionRow(
         RichTextField(
             value = condition.text,
             onValueChange = { onChange(condition.copy(text = it)) },
-            placeholder = "Digite o texto"
+            placeholder = "Digite o texto",
+            onFocus = onEditStart
         )
     }
 }
