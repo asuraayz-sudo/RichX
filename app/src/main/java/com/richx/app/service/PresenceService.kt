@@ -46,6 +46,7 @@ class PresenceService : Service() {
     private var lastAutomationKey: String? = null
     private var lastAutomationAt = 0L
     private var automationTarget: String? = null
+    private var automationTargetActivityKey: String? = null
     private var snapshot: AppData = AppData()
     private var foregroundStarted = false
 
@@ -84,12 +85,14 @@ class PresenceService : Service() {
             AppLog.d("AUTO", "fluxo tem eventos mas nenhuma conexão")
             return
         }
-        if (snapshot.enabled && snapshot.activePresetId != null && snapshot.activePresetId == automationTarget) return
         val events = graph.nodes.filter { it.isEvent }
         if (events.isEmpty()) return
         val activityKey = activities.joinToString(";") {
             "${it.type}|${it.name}|${it.details}|${it.state}|${it.cardName}"
         }
+        if (snapshot.enabled && snapshot.activePresetId != null &&
+            snapshot.activePresetId == automationTarget && activityKey == automationTargetActivityKey
+        ) return
         AppLog.d(
             "AUTO",
             "avaliando · " + activities.joinToString(" / ") {
@@ -124,6 +127,7 @@ class PresenceService : Service() {
             if (now - lastAutomationAt < 5_000L) return
             lastAutomationAt = now
             automationTarget = target
+            automationTargetActivityKey = activityKey
             AppLog.d("AUTO", "RPC casou · ${activity.name} (${activity.cardName}) → $target")
             scope.launch { app.repository.setActivePreset(target) }
             return

@@ -136,7 +136,7 @@ class DiscordManager {
         ownPresetName = preset.name
         ownActivityName = activities.firstOrNull { it["type"]?.jsonPrimitive?.intOrNull != 4 }
             ?.get("name")?.jsonPrimitive?.contentOrNull.orEmpty()
-        _accountActivities.value = parseActivities(activities, preset.name)
+        publishCurrent()
         running = true
         if (tokenChanged || webSocket == null) {
             reconnectAttempts = 0
@@ -155,7 +155,7 @@ class DiscordManager {
         activities = emptyList()
         ownPresetName = ""
         ownActivityName = ""
-        _accountActivities.value = emptyList()
+        publishCurrent()
         running = true
         if (mustReconnect) {
             reconnectAttempts = 0
@@ -165,22 +165,6 @@ class DiscordManager {
 
     fun stop() {
         val socket = webSocket
-        if (socket != null) {
-            val clear = buildJsonObject {
-                put("op", OP_PRESENCE_UPDATE)
-                putJsonObject("d") {
-                    put("status", "online")
-                    put("since", 0)
-                    put("afk", false)
-                    putJsonArray("activities") { }
-                }
-            }.toString()
-            runCatching { socket.send(clear) }
-            scope.launch {
-                delay(700)
-                runCatching { socket.close(1000, "RichX disconnected") }
-            }
-        }
         running = false
         generation++
         reconnectJob?.cancel()
@@ -196,6 +180,26 @@ class DiscordManager {
         sessions = emptyList()
         _accountActivities.value = emptyList()
         _state.value = State.Idle
+        if (socket != null) {
+            val clear = buildJsonObject {
+                put("op", OP_PRESENCE_UPDATE)
+                putJsonObject("d") {
+                    put("status", "online")
+                    put("since", 0)
+                    put("afk", false)
+                    putJsonArray("activities") { }
+                }
+            }.toString()
+            scope.launch {
+                AppLog.d("RPC", "limpando RPC da conta")
+                val wait = PRESENCE_COOLDOWN_MS - (System.currentTimeMillis() - lastPresenceSent)
+                if (wait > 0) delay(wait)
+                val queued = runCatching { socket.send(clear) }.getOrDefault(false)
+                AppLog.d("RPC", "clear enviado=$queued")
+                delay(if (queued) 3_000L else 500L)
+                runCatching { socket.close(1000, "RichX disconnected") }
+            }
+        }
     }
 
     private fun parseActivities(source: List<JsonObject>, cardName: String = ""): List<PresenceActivity> = source.map { activity ->
@@ -209,11 +213,17 @@ class DiscordManager {
     }
 
     private fun publishSessions() {
+        publishCurrent()
+    }
+
+    private fun publishPresenceFallback(source: List<JsonObject>) {
+        publishActivities(source)
+    }
+
+    private fun publishCurrent() {
         val merged = LinkedHashMap<String, JsonObject>()
-        for (session in sessions) {
-            val list = session["activities"]?.jsonArray ?: continue
-            for (element in list) {
-                val activity = element.jsonObject
+        fun add(source: List<JsonObject>) {
+            for (activity in source) {
                 val type = activity["type"]?.jsonPrimitive?.intOrNull ?: 0
                 if (type == 4) continue
                 val name = activity["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -221,23 +231,23 @@ class DiscordManager {
                 merged.putIfAbsent("$type|$name|$appId", activity)
             }
         }
+        add(activities)
+        for (session in sessions) {
+            add(session["activities"]?.jsonArray?.map { it.jsonObject }.orEmpty())
+        }
         publishActivities(merged.values.toList())
     }
 
-    private fun publishPresenceFallback(source: List<JsonObject>) {
-        publishActivities(source)
-    }
-
     private fun publishActivities(source: List<JsonObject>) {
-        val activities = parseActivities(source).map { activity ->
+        val parsed = parseActivities(source).map { activity ->
             if (activity.name == ownActivityName && ownPresetName.isNotBlank()) {
                 activity.copy(cardName = ownPresetName)
             } else activity
         }
-        _accountActivities.value = activities
+        _accountActivities.value = parsed
         AppLog.d(
             "AUTO",
-            "presença Discord · " + (activities.joinToString(" / ") {
+            "presença Discord · " + (parsed.joinToString(" / ") {
                 "tipo=${it.type} nome='${it.name}' detalhes='${it.details}' estado='${it.state}'"
             }.ifBlank { "nenhuma atividade" })
         )
