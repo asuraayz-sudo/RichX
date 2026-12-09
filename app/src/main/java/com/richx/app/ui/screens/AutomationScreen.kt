@@ -40,6 +40,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,7 +85,9 @@ import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.theme.RichXColors
 import java.io.File
+import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToInt
 
 private val EventWidth = 256.dp
 private val RpcWidth = 192.dp
@@ -1121,6 +1125,50 @@ private fun LyricsNode(
                             .padding(horizontal = 7.dp, vertical = 5.dp)
                     )
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MonoLabel("ADIANTAR", color = RichXColors.TextTertiary, fontSize = 8)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    String.format(Locale.US, "%.1f s", node.lyricLeadMs / 1000f),
+                    color = RichXColors.TextPrimary,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Slider(
+                value = node.lyricLeadMs.toFloat(),
+                onValueChange = { value ->
+                    val rounded = (value / 250f).roundToInt() * 250
+                    onChange(node.copy(lyricLeadMs = rounded.coerceIn(0, 8_000)))
+                },
+                valueRange = 0f..8_000f,
+                steps = 31,
+                colors = SliderDefaults.colors(
+                    thumbColor = RichXColors.TextPrimary,
+                    activeTrackColor = RichXColors.TextPrimary,
+                    inactiveTrackColor = RichXColors.StrokeStrong
+                ),
+                modifier = Modifier.fillMaxWidth().height(28.dp)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Compensa o atraso do Discord",
+                    color = RichXColors.TextTertiary,
+                    fontSize = 9.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "PADRÃO",
+                    color = RichXColors.TextSecondary,
+                    fontSize = 8.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable { onChange(node.copy(lyricLeadMs = 2000)) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                )
             }
             Spacer(Modifier.height(8.dp))
             MonoLabel("CONECTE NA PONTINHA DO RPC", color = RichXColors.TextTertiary, fontSize = 8)

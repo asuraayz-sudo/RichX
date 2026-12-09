@@ -359,9 +359,10 @@ class PresenceService : Service() {
         val title = activity.details.trim()
         val artist = activity.state.trim()
         val duration = (activity.endsAt - activity.startedAt).takeIf { it in 10_000..3_600_000 } ?: 0L
+        val lead = lyricsNode.lyricLeadMs.coerceIn(0, 10_000).toLong()
         val progress = if (activity.startedAt > 0) {
-            (now - activity.startedAt).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
-        } else 0L
+            (now - activity.startedAt + lead).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
+        } else lead
         val trackKey = "$title|$artist"
         if (trackKey != lyricsTrackKey) {
             lyricsTrackKey = trackKey
@@ -393,7 +394,7 @@ class PresenceService : Service() {
         val line = lyrics.lineAt(progress) ?: run { restoreLyrics(); return }
         val text = line.text.ifBlank { "♪" }.take(128)
         if (text == lyricsLastLine) return
-        if (now - lyricsLastSentAt < 5_000L) return
+        if (now - lyricsLastSentAt < 4_600L) return
         lyricsLastLine = text
         lyricsLastSentAt = now
         lyricsOverrideActive = true

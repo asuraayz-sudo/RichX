@@ -95,7 +95,8 @@ data class AutomationNode(
     val conditions: List<AutomationCondition> = listOf(AutomationCondition()),
     val presetId: String? = null,
     val lyricsEnabled: Boolean = false,
-    val lrcPath: String = ""
+    val lrcPath: String = "",
+    val lyricLeadMs: Int = 2000
 ) {
     val isEvent: Boolean
         get() = kind == "event"
