@@ -32,6 +32,11 @@ object LyricsRepository {
             size > 48
     }
 
+    private val failed = object : LinkedHashMap<String, Long>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean =
+            size > 48
+    }
+
     fun local(path: String): Lyrics? {
         if (path.isBlank()) return null
         val file = File(path)
@@ -48,9 +53,16 @@ object LyricsRepository {
         val cleanArtist = artist.trim()
         val key = (cleanTitle + "|" + cleanArtist).lowercase()
         synchronized(cache) { cache[key] }?.let { return it }
+        val now = System.currentTimeMillis()
+        val failedAt = synchronized(cache) { failed[key] }
+        if (failedAt != null && now - failedAt < 60_000L) return null
         val result = withContext(Dispatchers.IO) {
             fetchLrclib(cleanTitle, cleanArtist) ?: fetchLyricsOvh(cleanTitle, cleanArtist, durationMs)
-        } ?: return null
+        }
+        if (result == null) {
+            synchronized(cache) { failed[key] = now }
+            return null
+        }
         synchronized(cache) { cache[key] = result }
         return result
     }

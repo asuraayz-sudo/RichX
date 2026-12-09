@@ -98,7 +98,8 @@ class PresenceService : Service() {
         val label: String
     )
 
-    private fun evaluateAutomation(activities: List<PresenceActivity>) {
+    private fun evaluateAutomation(source: List<PresenceActivity>) {
+        val activities = if (lyricsOverrideActive) source.filterNot { it.own } else source
         val graph = snapshot.automation
         if (activities.isEmpty()) {
             lastAutomationKey = null
