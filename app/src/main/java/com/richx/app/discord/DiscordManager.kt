@@ -534,9 +534,12 @@ class DiscordManager {
 
             val mediaDuration = preset.mediaDurationSeconds.coerceAtLeast(0) * 1000L
             if (preset.activityType in 2..3 && mediaDuration > 0 && startedAt > 0) {
+                val offset = preset.mediaStartSeconds
+                    .coerceIn(0, (preset.mediaDurationSeconds - 1).coerceAtLeast(0)) * 1000L
+                val mediaStart = startedAt - offset
                 putJsonObject("timestamps") {
-                    put("start", startedAt)
-                    put("end", startedAt + mediaDuration)
+                    put("start", mediaStart)
+                    put("end", mediaStart + mediaDuration)
                 }
             } else if (preset.showElapsed && startedAt > 0) {
                 putJsonObject("timestamps") { put("start", startedAt) }

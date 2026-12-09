@@ -301,8 +301,10 @@ fun PresetEditorScreen(
                     Slider(
                         value = draft.mediaDurationSeconds.toFloat(),
                         onValueChange = { value ->
+                            val duration = (value / 15f).roundToInt().coerceIn(0, 960) * 15
                             draft = draft.copy(
-                                mediaDurationSeconds = (value / 15f).roundToInt().coerceIn(0, 960) * 15
+                                mediaDurationSeconds = duration,
+                                mediaStartSeconds = draft.mediaStartSeconds.coerceAtMost((duration - 1).coerceAtLeast(0))
                             )
                         },
                         valueRange = 0f..14400f,
@@ -315,6 +317,39 @@ fun PresetEditorScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("00:00", color = RichXColors.TextTertiary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         Text("04:00:00", color = RichXColors.TextTertiary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Início da barra", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text(
+                            formatMediaDuration(draft.mediaStartSeconds.coerceAtMost((draft.mediaDurationSeconds - 1).coerceAtLeast(0))),
+                            color = RichXColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Slider(
+                        value = draft.mediaStartSeconds.toFloat().coerceIn(0f, (draft.mediaDurationSeconds - 1).coerceAtLeast(0).toFloat()),
+                        onValueChange = { value ->
+                            draft = draft.copy(
+                                mediaStartSeconds = ((value / 5f).roundToInt() * 5)
+                                    .coerceIn(0, (draft.mediaDurationSeconds - 1).coerceAtLeast(0))
+                            )
+                        },
+                        valueRange = 0f..(draft.mediaDurationSeconds - 1).coerceAtLeast(1).toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = RichXColors.TextPrimary,
+                            activeTrackColor = RichXColors.TextPrimary,
+                            inactiveTrackColor = RichXColors.SurfaceSoft
+                        )
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Manter início fixo", color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text("Não reinicia e não atualiza o tempo automaticamente", color = RichXColors.TextSecondary, fontSize = 12.sp)
+                        }
+                        RichSwitch(draft.holdMediaProgress, { draft = draft.copy(holdMediaProgress = it) })
                     }
                 }
             }

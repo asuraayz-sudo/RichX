@@ -348,7 +348,7 @@ class PresenceService : Service() {
             AppLog.d("RPC", "presença enviada")
             warnIfImagesFailed(effective, resolved)
 
-            if (mediaMode) {
+            if (mediaMode && !effective.holdMediaProgress) {
                 mediaJob = scope.launch {
                     val durationMs = effective.mediaDurationSeconds * 1000L
                     while (isActive) {
@@ -375,35 +375,33 @@ class PresenceService : Service() {
             return
         }
         val graph = data.automation
-        var rpcNode: AutomationNode? = null
-        var lyricsNode: AutomationNode? = null
+        val activities = app.discord.accountActivities.value
+            .filter { !it.own && it.type == 2 && it.details.isNotBlank() }
+        var chosenLyrics: AutomationNode? = null
+        var chosenActivity: PresenceActivity? = null
+        var bestAt = Long.MIN_VALUE
         for (link in graph.links) {
             val rpc = graph.nodes.firstOrNull { it.id == link.from } ?: continue
             if (rpc.isEvent || rpc.isLyrics || rpc.presetId != activeId) continue
             val lyrics = graph.nodes.firstOrNull { it.id == link.to && it.isLyrics } ?: continue
-            val enabled = graph.links.any { eventLink ->
-                if (eventLink.to != rpc.id) return@any false
-                val event = graph.nodes.firstOrNull { it.id == eventLink.from }
-                event != null && event.isEvent && event.lyricsEnabled && event.activityType == 2
+            for (eventLink in graph.links) {
+                if (eventLink.to != rpc.id) continue
+                val event = graph.nodes.firstOrNull { it.id == eventLink.from } ?: continue
+                if (!event.isEvent || !event.lyricsEnabled || event.activityType != 2) continue
+                val candidate = activities
+                    .filter { eventMatches(event, it) }
+                    .maxByOrNull { maxOf(it.startedAt, it.endsAt) }
+                    ?: continue
+                val candidateAt = maxOf(candidate.startedAt, candidate.endsAt)
+                if (candidateAt >= bestAt) {
+                    bestAt = candidateAt
+                    chosenActivity = candidate
+                    chosenLyrics = lyrics
+                }
             }
-            if (enabled) {
-                rpcNode = rpc
-                lyricsNode = lyrics
-                break
-            }
         }
-        if (rpcNode == null || lyricsNode == null) {
-            restoreLyrics()
-            return
-        }
-        val activities = app.discord.accountActivities.value
-        val activity = activities
-            .filter { !it.own && it.type == 2 && it.details.isNotBlank() }
-            .maxByOrNull { maxOf(it.startedAt, it.endsAt) }
-        if (activity == null) {
-            restoreLyrics()
-            return
-        }
+        val lyricsNode = chosenLyrics ?: run { restoreLyrics(); return }
+        val activity = chosenActivity ?: run { restoreLyrics(); return }
         val now = System.currentTimeMillis()
         if (activity.endsAt > 0 && now > activity.endsAt + 2_000L) {
             restoreLyrics()

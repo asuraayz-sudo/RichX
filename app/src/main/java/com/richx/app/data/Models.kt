@@ -55,6 +55,8 @@ data class Preset(
     val button2Url: String = "",
     val showElapsed: Boolean = true,
     val mediaDurationSeconds: Int = 0,
+    val mediaStartSeconds: Int = 0,
+    val holdMediaProgress: Boolean = false,
     val titleOutsideCard: Boolean = false,
     val customStatusEnabled: Boolean = false,
     val customStatusText: String = "",
