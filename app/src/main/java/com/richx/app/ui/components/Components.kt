@@ -76,9 +76,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -100,26 +98,6 @@ import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.formatDate
 import com.richx.app.util.shortId
-
-val RichXCloudIcon: ImageVector = ImageVector.Builder(
-    name = "RichXCloud",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 24f,
-    viewportHeight = 24f
-).apply {
-    path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
-        moveTo(10f, 6f); lineTo(14f, 6f); lineTo(14f, 7f); lineTo(16f, 7f)
-        lineTo(16f, 9f); lineTo(17f, 9f); lineTo(17f, 12f); lineTo(18f, 12f)
-        lineTo(18f, 16f); lineTo(18f, 17f); lineTo(16f, 17f); lineTo(16f, 18f)
-        lineTo(8f, 18f); lineTo(8f, 17f); lineTo(6f, 17f); lineTo(6f, 16f)
-        lineTo(5f, 16f); lineTo(5f, 14f); lineTo(4f, 14f); lineTo(4f, 11f)
-        lineTo(5f, 11f); lineTo(5f, 9f); lineTo(6f, 9f); lineTo(6f, 7f)
-        lineTo(7f, 7f); lineTo(7f, 6f); close()
-        moveTo(9f, 10f); lineTo(11f, 10f); lineTo(11f, 15f); lineTo(9f, 15f); close()
-        moveTo(14f, 10f); lineTo(16f, 10f); lineTo(16f, 15f); lineTo(14f, 15f); close()
-    }
-}.build()
 
 @Composable
 fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = RichXColors.TextPrimary) {
@@ -712,7 +690,7 @@ fun PresetCard(
     }
 }
 
-data class NavItem(val route: String, val icon: ImageVector, val label: String)
+data class NavItem(val route: String, val icon: ImageVector?, val label: String)
 
 @Composable
 fun RichXBottomBar(
@@ -722,7 +700,7 @@ fun RichXBottomBar(
 ) {
     val items = listOf(
         NavItem("home", Icons.Filled.Home, "Início"),
-        NavItem("presets", RichXCloudIcon, "Presets"),
+        NavItem("presets", null, "Presets"),
         NavItem("accounts", Icons.Filled.Person, "Contas"),
         NavItem("settings", Icons.Filled.Settings, "Ajustes")
     )
@@ -825,19 +803,34 @@ fun RichXBottomBar(
                             ) { onNavigate(item.route) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            item.icon,
-                            contentDescription = item.label,
-                            tint = tint,
-                            modifier = Modifier
-                                .offset(y = iconLift)
-                                .size(24.dp)
-                                .graphicsLayer {
-                                    transformOrigin = TransformOrigin.Center
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                }
-                        )
+                        if (item.icon != null) {
+                            Icon(
+                                item.icon,
+                                contentDescription = item.label,
+                                tint = tint,
+                                modifier = Modifier
+                                    .offset(y = iconLift)
+                                    .size(24.dp)
+                                    .graphicsLayer {
+                                        transformOrigin = TransformOrigin.Center
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
+                            )
+                        } else {
+                            ArtIllustration(
+                                size = 32.dp,
+                                color = tint,
+                                eyeColor = RichXColors.SurfaceSoft,
+                                modifier = Modifier
+                                    .offset(y = iconLift)
+                                    .graphicsLayer {
+                                        transformOrigin = TransformOrigin.Center
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
+                            )
+                        }
                     }
                 }
             }
@@ -999,11 +992,16 @@ fun ChevronDown(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ArtIllustration(modifier: Modifier = Modifier, size: Dp = 120.dp) {
+fun ArtIllustration(
+    modifier: Modifier = Modifier,
+    size: Dp = 120.dp,
+    color: Color = RichXColors.TextPrimary.copy(alpha = 0.92f),
+    eyeColor: Color = RichXColors.Surface
+) {
     Canvas(modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val white = RichXColors.TextPrimary.copy(alpha = 0.92f)
+        val white = color
         drawCircle(white, radius = w * 0.20f, center = Offset(w * 0.34f, h * 0.52f))
         drawCircle(white, radius = w * 0.26f, center = Offset(w * 0.54f, h * 0.46f))
         drawCircle(white, radius = w * 0.18f, center = Offset(w * 0.72f, h * 0.56f))
@@ -1013,7 +1011,7 @@ fun ArtIllustration(modifier: Modifier = Modifier, size: Dp = 120.dp) {
             size = Size(w * 0.50f, h * 0.18f),
             cornerRadius = CornerRadius(w * 0.09f, w * 0.09f)
         )
-        val eye = RichXColors.Surface
+        val eye = eyeColor
         drawRoundRect(
             color = eye,
             topLeft = Offset(w * 0.44f, h * 0.40f),
