@@ -375,8 +375,9 @@ fun AutomationScreen(
                         onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
+                        onEditStart = { commitZoom() },
                         onLinkStart = { startLink(node.id) },
-                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta) },
+                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (previewScale / scale)) },
                         onLinkEnd = { endLink() },
                         onLinkCancel = {
                             linkFrom = null
