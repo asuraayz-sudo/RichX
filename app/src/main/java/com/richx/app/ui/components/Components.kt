@@ -75,6 +75,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -89,6 +91,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.richx.app.R
 import com.richx.app.data.Account
 import com.richx.app.data.Preset
@@ -226,8 +229,17 @@ fun ArtTile(
         contentAlignment = Alignment.Center
     ) {
         if (url.isNotBlank()) {
+            val context = LocalContext.current
+            val px = with(LocalDensity.current) { size.toPx() }.toInt().coerceAtLeast(1)
+            val request = remember(url, px) {
+                ImageRequest.Builder(context)
+                    .data(url)
+                    .size(px, px)
+                    .allowRgb565(true)
+                    .build()
+            }
             AsyncImage(
-                model = url,
+                model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
