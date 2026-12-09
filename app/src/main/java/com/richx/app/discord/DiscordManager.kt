@@ -54,7 +54,8 @@ data class PresenceActivity(
     val type: Int,
     val name: String,
     val details: String,
-    val state: String
+    val state: String,
+    val cardName: String = ""
 )
 
 data class DiscordSelf(
@@ -122,6 +123,8 @@ class DiscordManager {
     private var lastPresenceSent = 0L
     private var lastPresencePayload: String? = null
     private var reconnectAttempts = 0
+    private var ownPresetName = ""
+    private var ownActivityName = ""
 
     fun apply(account: Account, preset: Preset, startedAt: Long) {
         val newToken = normalizeToken(account.token)
@@ -129,7 +132,10 @@ class DiscordManager {
         val tokenChanged = token != newToken
         token = newToken
         activities = buildActivities(preset, startedAt)
-        _accountActivities.value = parseActivities(activities)
+        ownPresetName = preset.name
+        ownActivityName = activities.firstOrNull { it["type"]?.jsonPrimitive?.intOrNull != 4 }
+            ?.get("name")?.jsonPrimitive?.contentOrNull.orEmpty()
+        _accountActivities.value = parseActivities(activities, preset.name)
         running = true
         if (tokenChanged || webSocket == null) {
             reconnectAttempts = 0
@@ -173,12 +179,13 @@ class DiscordManager {
         _state.value = State.Idle
     }
 
-    private fun parseActivities(source: List<JsonObject>): List<PresenceActivity> = source.map { activity ->
+    private fun parseActivities(source: List<JsonObject>, cardName: String = ""): List<PresenceActivity> = source.map { activity ->
         PresenceActivity(
             type = activity["type"]?.jsonPrimitive?.intOrNull ?: 0,
             name = activity["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             details = activity["details"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            state = activity["state"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            state = activity["state"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            cardName = cardName
         )
     }
 
@@ -288,7 +295,11 @@ class DiscordManager {
                         val selfId = _self.value?.id
                         if (selfId != null && userId == selfId) {
                             val list = d["activities"]?.jsonArray?.map { it.jsonObject }.orEmpty()
-                            _accountActivities.value = parseActivities(list)
+                            _accountActivities.value = parseActivities(list).map { activity ->
+                                if (activity.name == ownActivityName && ownPresetName.isNotBlank()) {
+                                    activity.copy(cardName = ownPresetName)
+                                } else activity
+                            }
                         }
                     }
                 }

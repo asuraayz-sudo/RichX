@@ -79,18 +79,39 @@ class PresenceService : Service() {
             lastAutomationKey = null
             return
         }
-        if (!graph.enabled || graph.links.isEmpty() || !snapshot.enabled) return
-        if (snapshot.activePresetId != null && snapshot.activePresetId == automationTarget) return
-        val activityKey = activities.joinToString(";") {
-            "${it.type}|${it.name}|${it.details}|${it.state}"
+        if (!graph.enabled || !snapshot.enabled) return
+        if (graph.links.isEmpty()) {
+            AppLog.d("AUTO", "fluxo tem eventos mas nenhuma conexão")
+            return
         }
-        for (event in graph.nodes.filter { it.isEvent }) {
-            val activity = activities.firstOrNull { it.type == event.activityType && eventMatches(event, it) } ?: continue
+        if (snapshot.activePresetId != null && snapshot.activePresetId == automationTarget) return
+        val events = graph.nodes.filter { it.isEvent }
+        if (events.isEmpty()) return
+        val activityKey = activities.joinToString(";") {
+            "${it.type}|${it.name}|${it.details}|${it.state}|${it.cardName}"
+        }
+        AppLog.d(
+            "AUTO",
+            "avaliando · " + activities.joinToString(" / ") {
+                "tipo=${it.type} nome='${it.name}' card='${it.cardName}' detalhes='${it.details}' estado='${it.state}'"
+            }
+        )
+        for (event in events) {
+            val typed = activities.filter { it.type == event.activityType }
+            val activity = typed.firstOrNull { eventMatches(event, it) }
+                ?: activities.firstOrNull { eventMatches(event, it) }
+            if (activity == null) {
+                AppLog.d("AUTO", "evento ${event.id.take(6)} tipo=${event.activityType} sem match")
+                continue
+            }
             val target = graph.links
                 .filter { it.from == event.id }
                 .mapNotNull { link -> graph.nodes.firstOrNull { it.id == link.to && !it.isEvent }?.presetId }
                 .firstOrNull { id -> snapshot.presets.any { it.id == id } }
-            if (target == null) continue
+            if (target == null) {
+                AppLog.d("AUTO", "evento ${event.id.take(6)} casou mas sem RPC de destino")
+                continue
+            }
             val key = "$activityKey|${event.id}|$target"
             if (key == lastAutomationKey) return
             lastAutomationKey = key
@@ -99,7 +120,7 @@ class PresenceService : Service() {
             if (now - lastAutomationAt < 5_000L) return
             lastAutomationAt = now
             automationTarget = target
-            AppLog.d("AUTO", "RPC casou · ${activity.name} → ${target}")
+            AppLog.d("AUTO", "RPC casou · ${activity.name} (${activity.cardName}) → $target")
             scope.launch { app.repository.setActivePreset(target) }
             return
         }
@@ -109,84 +130,20 @@ class PresenceService : Service() {
         val conditions = event.conditions.filter { it.text.isNotBlank() }
         if (conditions.isEmpty()) return true
         val results = conditions.map { condition ->
-            val value = when (condition.field) {
-                "details", "artist" -> activity.details
-                "state", "album" -> activity.state
-                else -> activity.name
+            val text = condition.text.trim()
+            val candidates = when (condition.field) {
+                "name" -> listOf(activity.name, activity.cardName)
+                "details" -> listOf(activity.details)
+                "state" -> listOf(activity.state)
+                else -> listOf(activity.name, activity.cardName, activity.details, activity.state)
             }
-            if (condition.exact) value.equals(condition.text.trim(), ignoreCase = true)
-            else value.contains(condition.text.trim(), ignoreCase = true)
+            candidates.any { value ->
+                if (condition.exact) value.equals(text, ignoreCase = true)
+                else value.contains(text, ignoreCase = true)
+            }
         }
         return if (event.matchAll) results.all { it } else results.any { it }
     }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            scope.launch { app.repository.setEnabled(false) }
-            app.discord.stop()
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        if (!foregroundStarted) goForeground(buildNotification("Conectando…", "Preparando sua presença"))
-        return START_STICKY
-    }
-
-    private fun sync(data: AppData) {
-        val account = data.activeAccount
-        val preset = data.activePreset
-        if (!data.enabled) {
-            mediaJob?.cancel()
-            mediaJob = null
-            app.discord.stop()
-            lastSignature = null
-            stopSelf()
-            return
-        }
-        if (account == null || preset == null) {
-            mediaJob?.cancel()
-            mediaJob = null
-            app.discord.stop()
-            lastSignature = null
-            stopSelf()
-            return
-        }
-        val signature = "${account.id}:${account.token.hashCode()}:${preset.id}:${preset.hashCode()}:${data.presenceStartedAt}"
-        if (signature == lastSignature) return
-        lastSignature = signature
-        mediaJob?.cancel()
-        mediaJob = null
-        scope.launch {
-            AppLog.d("RPC", "preset='" + preset.name + "' large='" + preset.largeImage.take(160) + "' small='" + preset.smallImage.take(160) + "'")
-            val appId = preset.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
-                ?: DEFAULT_RICHX_APP_ID
-            val effective = preset.copy(appId = appId)
-            val resolved = withContext(Dispatchers.IO) {
-                app.discord.resolvePresetAssets(effective, account.token, appId)
-            }
-            AppLog.d("RPC", "resolvido large='" + resolved.largeImage.take(160) + "' small='" + resolved.smallImage.take(160) + "'")
-            if (!snapshot.enabled) return@launch
-            val mediaMode = effective.activityType in 2..3 && effective.mediaDurationSeconds > 0
-            val startedAt = if (mediaMode) System.currentTimeMillis()
-                else data.presenceStartedAt ?: System.currentTimeMillis()
-            app.discord.apply(account, resolved, startedAt)
-            AppLog.d("RPC", "presença enviada")
-            warnIfImagesFailed(effective, resolved)
-
-            if (mediaMode) {
-                mediaJob = scope.launch {
-                    val durationMs = effective.mediaDurationSeconds * 1000L
-                    while (isActive) {
-                        kotlinx.coroutines.delay(durationMs)
-                        if (!snapshot.enabled) break
-                        app.discord.apply(account, resolved, System.currentTimeMillis())
-                    }
-                }
-            }
-        }
-    }
-
-    private var lastImageWarning: String? = null
-
     private fun warnIfImagesFailed(original: Preset, resolved: Preset) {
         val pairs = listOf(
             original.largeImage to resolved.largeImage,

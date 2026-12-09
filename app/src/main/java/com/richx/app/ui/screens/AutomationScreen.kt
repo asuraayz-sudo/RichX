@@ -146,7 +146,12 @@ fun AutomationScreen(
             if (node.isEvent) return@firstOrNull false
             val dx = node.x - world.x
             val dy = (node.y + RpcAnchorY.value) - world.y
-            kotlin.math.hypot(dx, dy) <= 44f
+            val nearDot = kotlin.math.hypot(dx, dy) <= 44f
+            val onCard = world.x >= node.x - 14f &&
+                world.x <= node.x + RpcWidth.value + 14f &&
+                world.y >= node.y - 14f &&
+                world.y <= node.y + 300f
+            nearDot || onCard
         } ?: return
         if (links.none { it.from == from && it.to == target.id }) {
             links = links + AutomationLink(from, target.id)
