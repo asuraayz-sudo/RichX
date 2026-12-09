@@ -120,7 +120,7 @@ fun AutomationScreen(
     var enabled by remember { mutableStateOf(data.automation.enabled) }
     var autoStart by remember { mutableStateOf(data.automation.autoStart) }
     var scale by remember { mutableFloatStateOf(0.72f) }
-    var previewScale by remember { mutableFloatStateOf(0.72f) }
+    var editing by remember { mutableStateOf(false) }
     var pan by remember {
         mutableStateOf(with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) })
     }
@@ -160,11 +160,11 @@ fun AutomationScreen(
 
     fun toScreen(x: Float, y: Float): Offset {
         val d = density.density
-        return Offset(pan.x + x * d * previewScale, pan.y + y * d * previewScale)
+        return Offset(pan.x + x * d * scale, pan.y + y * d * scale)
     }
 
     fun toWorld(point: Offset): Offset {
-        val d = density.density * previewScale
+        val d = density.density * scale
         return Offset((point.x - pan.x) / d, (point.y - pan.y) / d)
     }
 
@@ -190,9 +190,9 @@ fun AutomationScreen(
                 if (node.isEvent || node.isLyrics) return@firstOrNull false
                 val dx = node.x - world.x
                 val dy = (node.y + RpcAnchorY.value) - world.y
-                val hitRadius = 32f / previewScale
+                val hitRadius = 32f / scale
                 val nearDot = kotlin.math.hypot(dx, dy) <= hitRadius
-                val margin = 10f / previewScale
+                val margin = 10f / scale
                 val onCard = world.x >= node.x - margin &&
                     world.x <= node.x + RpcWidth.value + margin &&
                     world.y >= node.y - margin &&
@@ -204,9 +204,9 @@ fun AutomationScreen(
                 if (!node.isLyrics) return@firstOrNull false
                 val dx = node.x - world.x
                 val dy = (node.y + LyricsAnchorY.value) - world.y
-                val hitRadius = 32f / previewScale
+                val hitRadius = 32f / scale
                 val nearDot = kotlin.math.hypot(dx, dy) <= hitRadius
-                val margin = 10f / previewScale
+                val margin = 10f / scale
                 val onCard = world.x >= node.x - margin &&
                     world.x <= node.x + LyricsWidth.value + margin &&
                     world.y >= node.y - margin &&
@@ -264,9 +264,6 @@ fun AutomationScreen(
 
     BackHandler { saveAndExit() }
 
-    fun commitZoom() {
-        if (previewScale != scale) scale = previewScale
-    }
 
     val lyricsOutlets = links.mapNotNull { link ->
         val from = nodes.firstOrNull { it.id == link.from }
@@ -278,7 +275,7 @@ fun AutomationScreen(
 
     Box(Modifier.fillMaxSize().background(RichXColors.Bg).onSizeChanged { canvasSize = it }) {
         Canvas(Modifier.fillMaxSize()) {
-            val step = 30.dp.toPx() * previewScale
+            val step = 30.dp.toPx() * scale
             if (step > 4f) {
                 val startX = ((pan.x % step) + step) % step - step
                 val startY = ((pan.y % step) + step) % step - step
@@ -307,32 +304,40 @@ fun AutomationScreen(
                         keyboard?.hide()
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(editing) {
                     detectTransformGestures { centroid, panChange, zoom, _ ->
-                        val next = (previewScale * zoom).coerceIn(0.02f, 3f)
-                        val factor = next / previewScale
-                        pan = centroid + (pan - centroid) * factor + panChange
-                        previewScale = next
+                        if (editing) {
+                            pan += panChange
+                        } else {
+                            val next = (scale * zoom).coerceIn(0.02f, 3f)
+                            val factor = next / scale
+                            pan = centroid + (pan - centroid) * factor + panChange
+                            scale = next
+                        }
                     }
                 }
         )
 
-        CompositionLocalProvider(
-            LocalDensity provides Density(density.density * scale, density.fontScale)
-        ) {
+        val contentDensity = if (editing) {
+            Density(density.density * scale, density.fontScale)
+        } else {
+            density
+        }
+        CompositionLocalProvider(LocalDensity provides contentDensity) {
             Box(
                 Modifier
-                    .offset { IntOffset(pan.x.roundToInt(), pan.y.roundToInt()) }
                     .graphicsLayer {
-                        val factor = if (scale > 0f) previewScale / scale else 1f
-                        scaleX = factor
-                        scaleY = factor
+                        val visualScale = if (editing) 1f else scale
+                        scaleX = visualScale
+                        scaleY = visualScale
+                        translationX = pan.x
+                        translationY = pan.y
                         transformOrigin = TransformOrigin(0f, 0f)
                     }
                     .requiredSize(2000.dp)
             ) {
             Canvas(Modifier.fillMaxSize()) {
-                val d = density.density * scale
+                val d = density.density * (if (editing) scale else 1f)
                 val byId = nodes.associateBy { it.id }
                 for (link in links) {
                     val from = byId[link.from] ?: continue
@@ -372,9 +377,9 @@ fun AutomationScreen(
                         onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
-                        onEditStart = { commitZoom() },
+                        onEditFocus = { focused -> editing = focused },
                         onLinkStart = { startLink(node.id) },
-                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (previewScale / scale)) },
+                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (if (editing) 1f else scale)) },
                         onLinkEnd = { endLink() },
                         onLinkCancel = {
                             linkFrom = null
@@ -408,7 +413,7 @@ fun AutomationScreen(
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
                         onLyricsLinkStart = { startLink(node.id) },
-                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (previewScale / scale)) },
+                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (if (editing) 1f else scale)) },
                         onLyricsLinkEnd = { endLink() },
                         onLyricsLinkCancel = {
                             linkFrom = null
@@ -536,7 +541,7 @@ fun AutomationScreen(
                 .border(1.dp, RichXColors.Stroke, CircleShape)
                 .clickable {
                     scale = 0.72f
-                    previewScale = 0.72f
+                    editing = false
                     pan = with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) }
                 },
             contentAlignment = Alignment.Center
@@ -616,7 +621,7 @@ private fun EventNode(
     onMove: (Float, Float) -> Unit,
     onDelete: () -> Unit,
     onChange: (AutomationNode) -> Unit,
-    onEditStart: () -> Unit,
+    onEditFocus: (Boolean) -> Unit,
     onLinkStart: () -> Unit,
     onLinkDrag: (Offset) -> Unit,
     onLinkEnd: () -> Unit,
@@ -699,7 +704,7 @@ private fun EventNode(
                             onChange(node.copy(lyricsEnabled = enabling))
                         }
                     },
-                    onEditStart = onEditStart,
+                    onEditFocus = onEditFocus,
                     onChange = { updated ->
                         val list = node.conditions.toMutableList()
                         list[index] = updated
@@ -776,7 +781,7 @@ private fun ConditionRow(
     showLyricsButton: Boolean = false,
     lyricsEnabled: Boolean = false,
     onToggleLyrics: (() -> Unit)? = null,
-    onEditStart: (() -> Unit)? = null,
+    onEditFocus: ((Boolean) -> Unit)? = null,
     onChange: (AutomationCondition) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -872,7 +877,7 @@ private fun ConditionRow(
             value = condition.text,
             onValueChange = { onChange(condition.copy(text = it)) },
             placeholder = "Digite o texto",
-            onFocus = onEditStart
+            onFocus = onEditFocus
         )
     }
 }

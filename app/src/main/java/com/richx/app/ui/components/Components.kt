@@ -387,7 +387,7 @@ fun RichTextField(
     maxLines: Int = if (singleLine) 1 else 4,
     keyboardType: KeyboardType = KeyboardType.Text,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    onFocus: (() -> Unit)? = null
+    onFocus: ((Boolean) -> Unit)? = null
 ) {
     OutlinedTextField(
         value = value,
@@ -395,7 +395,7 @@ fun RichTextField(
         visualTransformation = visualTransformation,
         modifier = modifier
             .fillMaxWidth()
-            .onFocusChanged { if (it.isFocused) onFocus?.invoke() },
+            .onFocusChanged { onFocus?.invoke(it.isFocused) },
         placeholder = {
             Text(placeholder, color = RichXColors.TextTertiary, fontSize = 15.sp)
         },
