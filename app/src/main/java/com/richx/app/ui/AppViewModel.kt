@@ -48,8 +48,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startService() = PresenceService.start(getApplication())
 
-    private fun stopService() = PresenceService.stop(getApplication())
-
     private suspend fun persistAccount(token: String): Account {
         val self = discord.fetchSelf(token)
         if (data.value.accounts.any { it.id == self.id }) {
@@ -110,7 +108,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun removeAccount(id: String) {
         viewModelScope.launch {
             repository.removeAccount(id)
-            if (data.value.accounts.isEmpty()) stopService()
         }
     }
 
@@ -128,18 +125,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setEnabled(enabled)
-            if (enabled || automationWanted(data.value)) {
-                startService()
-            } else {
-                stopService()
-            }
+            if (enabled || automationWanted(data.value)) startService()
         }
     }
 
     fun stopPresence() {
         viewModelScope.launch {
             repository.setEnabled(false)
-            if (automationWanted(data.value)) startService() else stopService()
+            if (automationWanted(data.value)) startService()
         }
     }
 
@@ -172,7 +165,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePreset(id: String) {
         viewModelScope.launch {
             repository.deletePreset(id)
-            if (data.value.activePresetId == null && !automationWanted(data.value)) stopService()
         }
     }
 
@@ -199,7 +191,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             result.onSuccess { imported ->
                 Appearance.setLight(getApplication(), imported.lightTheme)
                 if (imported.enabled) PresenceService.start(getApplication())
-                else stopService()
             }
             onResult(result)
         }

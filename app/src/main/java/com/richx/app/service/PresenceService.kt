@@ -154,13 +154,26 @@ class PresenceService : Service() {
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            scope.launch { app.repository.setEnabled(false) }
-            app.discord.stop()
-            stopSelf()
+            scope.launch {
+                app.repository.setEnabled(false)
+                app.discord.stopAndWait()
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
         if (!foregroundStarted) goForeground(buildNotification("Conectando…", "Preparando sua presença"))
         return START_STICKY
+    }
+
+    private fun beginStop() {
+        if (lastSignature == "stopping") return
+        lastSignature = "stopping"
+        mediaJob?.cancel()
+        mediaJob = null
+        scope.launch {
+            app.discord.stopAndWait()
+            stopSelf()
+        }
     }
 
     private fun sync(data: AppData) {
@@ -175,22 +188,19 @@ class PresenceService : Service() {
                 val signature = "monitor:${account.id}:${account.token.hashCode()}"
                 if (signature != lastSignature) {
                     lastSignature = signature
-                    app.discord.monitor(account)
                     goForeground(buildNotification("Automação ativa", "Aguardando um evento para iniciar o RPC"))
+                    scope.launch {
+                        app.discord.stopAndWait()
+                        app.discord.monitor(account)
+                    }
                 }
                 return
             }
-            app.discord.stop()
-            lastSignature = null
-            stopSelf()
+            beginStop()
             return
         }
         if (account == null || preset == null) {
-            mediaJob?.cancel()
-            mediaJob = null
-            app.discord.stop()
-            lastSignature = null
-            stopSelf()
+            beginStop()
             return
         }
         val signature = "${account.id}:${account.token.hashCode()}:${preset.id}:${preset.hashCode()}:${data.presenceStartedAt}"

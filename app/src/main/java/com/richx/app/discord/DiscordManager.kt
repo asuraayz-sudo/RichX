@@ -109,6 +109,7 @@ class DiscordManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val presenceMutex = Mutex()
+    private val stopMutex = Mutex()
 
     private var webSocket: WebSocket? = null
     private var heartbeatJob: Job? = null
@@ -164,23 +165,29 @@ class DiscordManager {
     }
 
     fun stop() {
-        val socket = webSocket
-        running = false
-        generation++
-        reconnectJob?.cancel()
-        reconnectJob = null
-        heartbeatJob?.cancel()
-        heartbeatJob = null
-        webSocket = null
-        token = null
-        activities = emptyList()
-        sequence = null
-        lastPresencePayload = null
-        _self.value = null
-        sessions = emptyList()
-        _accountActivities.value = emptyList()
-        _state.value = State.Idle
-        if (socket != null) {
+        scope.launch { stopAndWait() }
+    }
+
+    suspend fun stopAndWait() {
+        stopMutex.withLock {
+            val socket = webSocket
+            running = false
+            generation++
+            reconnectJob?.cancel()
+            reconnectJob = null
+            heartbeatJob?.cancel()
+            heartbeatJob = null
+            webSocket = null
+            token = null
+            activities = emptyList()
+            sequence = null
+            lastPresencePayload = null
+            _self.value = null
+            sessions = emptyList()
+            _accountActivities.value = emptyList()
+            _state.value = State.Idle
+            if (socket == null) return@withLock
+            AppLog.d("RPC", "limpando RPC da conta")
             val clear = buildJsonObject {
                 put("op", OP_PRESENCE_UPDATE)
                 putJsonObject("d") {
@@ -190,15 +197,12 @@ class DiscordManager {
                     putJsonArray("activities") { }
                 }
             }.toString()
-            scope.launch {
-                AppLog.d("RPC", "limpando RPC da conta")
-                val wait = PRESENCE_COOLDOWN_MS - (System.currentTimeMillis() - lastPresenceSent)
-                if (wait > 0) delay(wait)
-                val queued = runCatching { socket.send(clear) }.getOrDefault(false)
-                AppLog.d("RPC", "clear enviado=$queued")
-                delay(if (queued) 3_000L else 500L)
-                runCatching { socket.close(1000, "RichX disconnected") }
-            }
+            val wait = PRESENCE_COOLDOWN_MS - (System.currentTimeMillis() - lastPresenceSent)
+            if (wait > 0) delay(wait)
+            val queued = runCatching { socket.send(clear) }.getOrDefault(false)
+            AppLog.d("RPC", "clear enviado=$queued")
+            delay(if (queued) 3_000L else 500L)
+            runCatching { socket.close(1000, "RichX disconnected") }
         }
     }
 
