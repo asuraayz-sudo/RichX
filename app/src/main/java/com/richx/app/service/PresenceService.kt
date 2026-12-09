@@ -97,13 +97,17 @@ class PresenceService : Service() {
             }
         )
         for (event in events) {
+            val conditionsLog = event.conditions.joinToString(", ") {
+                "${it.field}='${it.text}'${if (it.exact) " (=)" else ""}"
+            }.ifBlank { "sem condições" }
             val typed = activities.filter { it.type == event.activityType }
             val activity = typed.firstOrNull { eventMatches(event, it) }
                 ?: activities.firstOrNull { eventMatches(event, it) }
             if (activity == null) {
-                AppLog.d("AUTO", "evento ${event.id.take(6)} tipo=${event.activityType} sem match")
+                AppLog.d("AUTO", "evento ${event.id.take(6)} tipo=${event.activityType} sem match · $conditionsLog")
                 continue
             }
+            AppLog.d("AUTO", "evento ${event.id.take(6)} casou · $conditionsLog")
             val target = graph.links
                 .filter { it.from == event.id }
                 .mapNotNull { link -> graph.nodes.firstOrNull { it.id == link.to && !it.isEvent }?.presetId }
