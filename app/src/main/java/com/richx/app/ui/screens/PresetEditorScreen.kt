@@ -64,7 +64,7 @@ import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.rememberHeaderCollapse
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
-import com.richx.app.ui.components.GifAsyncImage
+import coil.compose.AsyncImage
 import java.io.File
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -411,7 +411,7 @@ private fun ImagePickerRow(value: String, onPick: () -> Unit, onClear: () -> Uni
     val hasMedia = value.startsWith("http") || value.startsWith("/") || value.startsWith("file:")
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (hasMedia) {
-            GifAsyncImage(
+            AsyncImage(
                 model = value,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

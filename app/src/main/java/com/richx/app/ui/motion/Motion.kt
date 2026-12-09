@@ -52,8 +52,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import coil.compose.AsyncImage
 import com.richx.app.ui.components.DottedBackground
-import com.richx.app.ui.components.GifAsyncImage
 import com.richx.app.ui.theme.RichXColors
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -236,11 +236,10 @@ fun ArtworkBackdrop(
                 transitionSpec = { fadeIn(tween(700)) togetherWith fadeOut(tween(700)) },
                 label = "artwork"
             ) { art ->
-                GifAsyncImage(
+                AsyncImage(
                     model = art,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    gateAlways = true,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {

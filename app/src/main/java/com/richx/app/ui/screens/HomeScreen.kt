@@ -42,7 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.richx.app.ui.components.GifAsyncImage
+import coil.compose.AsyncImage
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
 import com.richx.app.discord.DiscordManager
@@ -324,7 +324,7 @@ private fun HomeHeader(
                 contentAlignment = Alignment.Center
             ) {
                 if (account != null) {
-                    GifAsyncImage(
+                    AsyncImage(
                         model = account.avatarUrl,
                         contentDescription = "Conta",
                         contentScale = ContentScale.Crop,
