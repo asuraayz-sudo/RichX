@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -37,7 +36,9 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,8 +46,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
@@ -71,8 +75,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,6 +107,8 @@ private val LyricsAnchorY = 24.dp
 private val Fields = listOf("name" to "Nome da atividade", "details" to "Detalhes", "state" to "Estado")
 private val EventTypes = listOf(2 to "Ouvindo", 0 to "Jogando", 3 to "Assistindo", 1 to "Transmitindo")
 
+private data class ConditionEdit(val nodeId: String, val index: Int, val text: String)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutomationScreen(
@@ -120,7 +125,7 @@ fun AutomationScreen(
     var enabled by remember { mutableStateOf(data.automation.enabled) }
     var autoStart by remember { mutableStateOf(data.automation.autoStart) }
     var scale by remember { mutableFloatStateOf(0.72f) }
-    var editing by remember { mutableStateOf(false) }
+    var editCondition by remember { mutableStateOf<ConditionEdit?>(null) }
     var pan by remember {
         mutableStateOf(with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) })
     }
@@ -304,12 +309,8 @@ fun AutomationScreen(
                         keyboard?.hide()
                     }
                 }
-                .pointerInput(editing) {
+                .pointerInput(Unit) {
                     detectTransformGestures { centroid, panChange, zoom, _ ->
-                        if (editing) {
-                            focusManager.clearFocus()
-                            editing = false
-                        }
                         val next = (scale * zoom).coerceIn(0.02f, 3f)
                         val factor = next / scale
                         pan = centroid + (pan - centroid) * factor + panChange
@@ -318,16 +319,7 @@ fun AutomationScreen(
                 }
         )
 
-        val contentDensity = if (editing) {
-            Density(density.density * scale, density.fontScale)
-        } else {
-            density
-        }
-        val contentModifier = if (editing) {
-            Modifier
-                .offset { IntOffset(pan.x.roundToInt(), pan.y.roundToInt()) }
-                .requiredSize(2000.dp)
-        } else {
+        Box(
             Modifier
                 .size(2000.dp)
                 .graphicsLayer {
@@ -337,11 +329,9 @@ fun AutomationScreen(
                     translationY = pan.y
                     transformOrigin = TransformOrigin(0f, 0f)
                 }
-        }
-        CompositionLocalProvider(LocalDensity provides contentDensity) {
-            Box(contentModifier) {
+        ) {
             Canvas(Modifier.fillMaxSize()) {
-                val d = density.density * (if (editing) scale else 1f)
+                val d = density.density
                 val byId = nodes.associateBy { it.id }
                 for (link in links) {
                     val from = byId[link.from] ?: continue
@@ -381,9 +371,11 @@ fun AutomationScreen(
                         onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
-                        onEditFocus = { focused -> editing = focused },
+                        onEditCondition = { index, text ->
+                            editCondition = ConditionEdit(node.id, index, text)
+                        },
                         onLinkStart = { startLink(node.id) },
-                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (if (editing) 1f else scale)) },
+                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * scale) },
                         onLinkEnd = { endLink() },
                         onLinkCancel = {
                             linkFrom = null
@@ -417,7 +409,7 @@ fun AutomationScreen(
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
                         onLyricsLinkStart = { startLink(node.id) },
-                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * (if (editing) 1f else scale)) },
+                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * scale) },
                         onLyricsLinkEnd = { endLink() },
                         onLyricsLinkCancel = {
                             linkFrom = null
@@ -425,7 +417,6 @@ fun AutomationScreen(
                         }
                     )
                 }
-            }
             }
         }
 
@@ -545,7 +536,6 @@ fun AutomationScreen(
                 .border(1.dp, RichXColors.Stroke, CircleShape)
                 .clickable {
                     scale = 0.72f
-                    editing = false
                     pan = with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) }
                 },
             contentAlignment = Alignment.Center
@@ -573,6 +563,25 @@ fun AutomationScreen(
                 )
             }
         }
+    }
+
+    editCondition?.let { target ->
+        ConditionEditDialog(
+            initialText = target.text,
+            onDismiss = { editCondition = null },
+            onApply = { text ->
+                updateNode(target.nodeId) { node ->
+                    if (target.index in node.conditions.indices) {
+                        val list = node.conditions.toMutableList()
+                        list[target.index] = list[target.index].copy(text = text)
+                        node.copy(conditions = list)
+                    } else {
+                        node
+                    }
+                }
+                editCondition = null
+            }
+        )
     }
 
     if (showAdd) {
@@ -617,6 +626,42 @@ fun AutomationScreen(
 }
 
 @Composable
+private fun ConditionEditDialog(
+    initialText: String,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit
+) {
+    var text by remember(initialText) { mutableStateOf(initialText) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = RichXColors.SurfaceElevated,
+        title = {
+            Text("Editar condição", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+        },
+        text = {
+            RichTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = "Digite o texto",
+                modifier = Modifier.focusRequester(focusRequester)
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(text) }) {
+                Text("Aplicar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = RichXColors.TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
 private fun EventNode(
     node: AutomationNode,
     modifier: Modifier,
@@ -625,7 +670,7 @@ private fun EventNode(
     onMove: (Float, Float) -> Unit,
     onDelete: () -> Unit,
     onChange: (AutomationNode) -> Unit,
-    onEditFocus: (Boolean) -> Unit,
+    onEditCondition: (Int, String) -> Unit,
     onLinkStart: () -> Unit,
     onLinkDrag: (Offset) -> Unit,
     onLinkEnd: () -> Unit,
@@ -708,7 +753,7 @@ private fun EventNode(
                             onChange(node.copy(lyricsEnabled = enabling))
                         }
                     },
-                    onEditFocus = onEditFocus,
+                    onEdit = { onEditCondition(index, condition.text) },
                     onChange = { updated ->
                         val list = node.conditions.toMutableList()
                         list[index] = updated
@@ -785,7 +830,7 @@ private fun ConditionRow(
     showLyricsButton: Boolean = false,
     lyricsEnabled: Boolean = false,
     onToggleLyrics: (() -> Unit)? = null,
-    onEditFocus: ((Boolean) -> Unit)? = null,
+    onEdit: () -> Unit,
     onChange: (AutomationCondition) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -877,12 +922,23 @@ private fun ConditionRow(
             }
         }
         Spacer(Modifier.height(5.dp))
-        RichTextField(
-            value = condition.text,
-            onValueChange = { onChange(condition.copy(text = it)) },
-            placeholder = "Digite o texto",
-            onFocus = onEditFocus
-        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(RichXColors.SurfaceSoft)
+                .border(1.dp, RichXColors.Stroke, RoundedCornerShape(18.dp))
+                .clickable(onClick = onEdit)
+                .padding(horizontal = 16.dp, vertical = 15.dp)
+        ) {
+            Text(
+                condition.text.ifBlank { "Digite o texto" },
+                color = if (condition.text.isBlank()) RichXColors.TextTertiary else RichXColors.TextPrimary,
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
