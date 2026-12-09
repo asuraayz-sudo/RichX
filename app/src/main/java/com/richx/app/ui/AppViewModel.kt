@@ -36,12 +36,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            data.map { Triple(it.enabled, it.activeAccountId, it.activePresetId) }
+            data.map { d ->
+                (d.enabled && d.activeAccount != null && d.activePreset != null) || automationWanted(d)
+            }
                 .distinctUntilChanged()
-                .collect { (enabled, account, preset) ->
-                    if (enabled && account != null && preset != null) {
-                        PresenceService.start(getApplication())
-                    }
+                .collect { wanted ->
+                    if (wanted) PresenceService.start(getApplication())
                 }
         }
     }
@@ -170,6 +170,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setTilt(enabled: Boolean) {
         viewModelScope.launch { repository.setTilt(enabled) }
+    }
+
+    fun setArtworkBackground(enabled: Boolean) {
+        viewModelScope.launch { repository.setArtworkBackground(enabled) }
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

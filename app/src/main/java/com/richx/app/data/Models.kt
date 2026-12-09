@@ -127,6 +127,7 @@ data class AppData(
     val enabled: Boolean = false,
     val presenceStartedAt: Long? = null,
     val tilt3d: Boolean = true,
+    val showArtworkBackground: Boolean = true,
     val lightTheme: Boolean = false,
     val onboarded: Boolean = false,
     val automation: AutomationGraph = AutomationGraph()

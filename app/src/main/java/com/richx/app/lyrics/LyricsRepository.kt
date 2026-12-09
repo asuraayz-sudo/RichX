@@ -41,10 +41,13 @@ object LyricsRepository {
         if (path.isBlank()) return null
         val file = File(path)
         if (!file.isFile) return null
-        return runCatching {
-            val lyrics = parseLrc(file.readText())
-            if (lyrics.lines.isEmpty()) null else lyrics
-        }.getOrNull()
+        val key = "file:" + file.absolutePath + ":" + file.length() + ":" + file.lastModified()
+        synchronized(cache) { cache[key] }?.let { return it }
+        val lyrics = runCatching {
+            parseLrc(file.readText()).takeIf { it.lines.isNotEmpty() }
+        }.getOrNull() ?: return null
+        synchronized(cache) { cache[key] = lyrics }
+        return lyrics
     }
 
     suspend fun fetch(title: String, artist: String, durationMs: Long): Lyrics? {

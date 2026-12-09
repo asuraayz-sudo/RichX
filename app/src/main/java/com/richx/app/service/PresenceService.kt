@@ -86,7 +86,7 @@ class PresenceService : Service() {
         lyricsJob = scope.launch {
             while (isActive) {
                 runCatching { syncLyrics() }
-                kotlinx.coroutines.delay(1_000L)
+                kotlinx.coroutines.delay(250L)
             }
         }
     }
@@ -394,7 +394,7 @@ class PresenceService : Service() {
         val line = lyrics.lineAt(progress) ?: run { restoreLyrics(); return }
         val text = line.text.ifBlank { "♪" }.take(128)
         if (text == lyricsLastLine) return
-        if (now - lyricsLastSentAt < 4_600L) return
+        if (now - lyricsLastSentAt < 4_200L) return
         lyricsLastLine = text
         lyricsLastSentAt = now
         lyricsOverrideActive = true

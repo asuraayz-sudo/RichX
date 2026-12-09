@@ -45,7 +45,8 @@ fun AppearanceScreen(
     data: AppData,
     onBack: () -> Unit,
     onTheme: (Boolean) -> Unit,
-    onTilt: (Boolean) -> Unit
+    onTilt: (Boolean) -> Unit,
+    onArtworkBackground: (Boolean) -> Unit
 ) {
     val scrollState = rememberScrollState()
     val headerCollapse = rememberHeaderCollapse(scrollState)
@@ -121,6 +122,31 @@ fun AppearanceScreen(
                     )
                 }
                 RichSwitch(data.tilt3d, onTilt)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            color = RichXColors.Surface,
+            shape = RoundedCornerShape(24.dp),
+            padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Fundo do GIF na tela inicial",
+                        color = RichXColors.TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "Exibe a arte animada atrás dos cards",
+                        color = RichXColors.TextSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+                RichSwitch(data.showArtworkBackground, onArtworkBackground)
             }
         }
         Spacer(Modifier.height(40.dp))

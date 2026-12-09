@@ -173,7 +173,8 @@ fun RichXRoot() {
                         viewModel.setLightTheme(light)
                         (context as? Activity)?.recreate()
                     },
-                    onTilt = viewModel::setTilt
+                    onTilt = viewModel::setTilt,
+                    onArtworkBackground = viewModel::setArtworkBackground
                 )
             }
 

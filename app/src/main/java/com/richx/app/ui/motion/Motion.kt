@@ -216,6 +216,7 @@ fun rememberHeaderCollapse(state: ScrollState): Float {
 fun ArtworkBackdrop(
     artwork: String,
     scroll: Int,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val transition = rememberInfiniteTransition(label = "backdrop")
@@ -230,7 +231,7 @@ fun ArtworkBackdrop(
     )
 
     Box(modifier.fillMaxSize().clipToBounds()) {
-        if (artwork.isBlank()) {
+        if (!enabled || artwork.isBlank()) {
             DottedBackground()
         } else {
             AnimatedContent(

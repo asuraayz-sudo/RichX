@@ -95,7 +95,7 @@ fun HomeScreen(
         val topInset = statusBarInset()
         val headerCollapse = rememberHeaderCollapse(listState)
         Box(Modifier.fillMaxSize().frostSource(hazeState)) {
-            ArtworkBackdrop(activePreset?.artwork.orEmpty(), heroScroll)
+            ArtworkBackdrop(activePreset?.artwork.orEmpty(), heroScroll, enabled = data.showArtworkBackground)
 
             Box(
                 Modifier

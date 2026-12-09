@@ -1,5 +1,6 @@
 package com.richx.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -247,6 +248,13 @@ fun AutomationScreen(
         )
     }
 
+    fun saveAndExit() {
+        onSave(AutomationGraph(enabled = enabled, autoStart = autoStart, nodes = nodes, links = links))
+        onBack()
+    }
+
+    BackHandler { saveAndExit() }
+
     val lyricsOutlets = links.mapNotNull { link ->
         val from = nodes.firstOrNull { it.id == link.from }
         val to = nodes.firstOrNull { it.id == link.to }
@@ -440,7 +448,7 @@ fun AutomationScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CircleIconButton(Icons.Filled.ArrowBack, onBack)
+            CircleIconButton(Icons.Filled.ArrowBack, saveAndExit)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
                     "Automatizar",
@@ -458,10 +466,7 @@ fun AutomationScreen(
             }
             RichSwitch(enabled, { enabled = it })
             Spacer(Modifier.width(6.dp))
-            CircleIconButton(Icons.Filled.Check, onClick = {
-                onSave(AutomationGraph(enabled = enabled, autoStart = autoStart, nodes = nodes, links = links))
-                onBack()
-            })
+            CircleIconButton(Icons.Filled.Check, onClick = saveAndExit)
         }
 
         if (linkFrom != null) {

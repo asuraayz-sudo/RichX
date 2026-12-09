@@ -105,6 +105,8 @@ class AppRepository(private val context: Context) {
 
     suspend fun setTilt(enabled: Boolean) = update { it.copy(tilt3d = enabled) }
 
+    suspend fun setArtworkBackground(enabled: Boolean) = update { it.copy(showArtworkBackground = enabled) }
+
     suspend fun setLightTheme(light: Boolean) = update { it.copy(lightTheme = light) }
 
     suspend fun exportBackup(uri: Uri, data: AppData): Result<Unit> = withContext(Dispatchers.IO) {
