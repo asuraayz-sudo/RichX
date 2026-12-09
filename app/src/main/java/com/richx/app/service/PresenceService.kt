@@ -19,8 +19,7 @@ import com.richx.app.RichXApp
 import com.richx.app.data.AppData
 import com.richx.app.data.AutomationNode
 import com.richx.app.data.Preset
-import com.richx.app.media.MediaWatcher
-import com.richx.app.media.NowPlaying
+import com.richx.app.discord.PresenceActivity
 import com.richx.app.util.AppLog
 import com.richx.app.discord.DEFAULT_RICHX_APP_ID
 import com.richx.app.discord.DiscordManager
@@ -45,6 +44,8 @@ class PresenceService : Service() {
     private var automationJob: Job? = null
     private var lastSignature: String? = null
     private var lastAutomationKey: String? = null
+    private var lastAutomationAt = 0L
+    private var automationTarget: String? = null
     private var snapshot: AppData = AppData()
     private var foregroundStarted = false
 
@@ -67,48 +68,50 @@ class PresenceService : Service() {
             }
         }
         automationJob = scope.launch {
-            MediaWatcher.now.collect { now -> evaluateAutomation(now) }
+            app.discord.accountActivities.collect { activities -> evaluateAutomation(activities) }
         }
     }
 
-    private fun evaluateAutomation(now: NowPlaying?) {
+    private fun evaluateAutomation(activities: List<PresenceActivity>) {
         val graph = snapshot.automation
-        if (now == null) {
+        if (activities.isEmpty()) {
             lastAutomationKey = null
             return
         }
         if (!graph.enabled || graph.links.isEmpty() || !snapshot.enabled) return
-        val mediaKey = listOf(now.packageName, now.title, now.artist, now.album).joinToString("|")
+        if (snapshot.activePresetId != null && snapshot.activePresetId == automationTarget) return
+        val activityKey = activities.joinToString(";") {
+            "${it.type}|${it.name}|${it.details}|${it.state}"
+        }
         for (event in graph.nodes.filter { it.isEvent }) {
-            if (!eventMatches(event, now)) continue
+            val activity = activities.firstOrNull { it.type == event.activityType && eventMatches(event, it) } ?: continue
             val target = graph.links
                 .filter { it.from == event.id }
                 .mapNotNull { link -> graph.nodes.firstOrNull { it.id == link.to && !it.isEvent }?.presetId }
                 .firstOrNull { id -> snapshot.presets.any { it.id == id } }
             if (target == null) continue
-            val key = "$mediaKey|${event.id}|$target"
+            val key = "$activityKey|${event.id}|$target"
             if (key == lastAutomationKey) return
             lastAutomationKey = key
-            AppLog.d("AUTO", "evento casou · ${now.title} — ${now.artist} → ${target}")
+            if (target == snapshot.activePresetId) return
+            val now = System.currentTimeMillis()
+            if (now - lastAutomationAt < 5_000L) return
+            lastAutomationAt = now
+            automationTarget = target
+            AppLog.d("AUTO", "RPC casou · ${activity.name} → ${target}")
             scope.launch { app.repository.setActivePreset(target) }
             return
         }
     }
 
-    private fun eventMatches(event: AutomationNode, now: NowPlaying): Boolean {
-        if (event.source.isNotBlank()) {
-            val source = event.source.trim()
-            val appMatches = now.appLabel.contains(source, ignoreCase = true) ||
-                now.packageName.contains(source, ignoreCase = true)
-            if (!appMatches) return false
-        }
+    private fun eventMatches(event: AutomationNode, activity: PresenceActivity): Boolean {
         val conditions = event.conditions.filter { it.text.isNotBlank() }
         if (conditions.isEmpty()) return true
         val results = conditions.map { condition ->
             val value = when (condition.field) {
-                "artist" -> now.artist
-                "album" -> now.album
-                else -> now.title
+                "details", "artist" -> activity.details
+                "state", "album" -> activity.state
+                else -> activity.name
             }
             if (condition.exact) value.equals(condition.text.trim(), ignoreCase = true)
             else value.contains(condition.text.trim(), ignoreCase = true)

@@ -1,12 +1,11 @@
 package com.richx.app.ui.screens
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,7 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,8 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -60,21 +56,20 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil.compose.AsyncImage
 import com.richx.app.data.AppData
 import com.richx.app.data.AutomationCondition
 import com.richx.app.data.AutomationGraph
 import com.richx.app.data.AutomationLink
 import com.richx.app.data.AutomationNode
+import com.richx.app.data.Preset
 import com.richx.app.ui.components.CircleIconButton
 import com.richx.app.ui.components.InfoRow
 import com.richx.app.ui.components.MonoLabel
@@ -84,8 +79,9 @@ import com.richx.app.ui.theme.RichXColors
 
 private val EventWidth = 256.dp
 private val RpcWidth = 192.dp
-private val AnchorY = 34.dp
-private val Fields = listOf("title" to "Nome da música", "artist" to "Artista", "album" to "Álbum")
+private val EventAnchorY = 22.dp
+private val RpcAnchorY = 46.dp
+private val Fields = listOf("name" to "Nome do RPC", "details" to "Detalhes", "state" to "Estado")
 private val EventTypes = listOf(2 to "Ouvindo", 0 to "Jogando", 3 to "Assistindo", 1 to "Transmitindo")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,9 +91,9 @@ fun AutomationScreen(
     onBack: () -> Unit,
     onSave: (AutomationGraph) -> Unit
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var nodes by remember { mutableStateOf(data.automation.nodes) }
     var links by remember { mutableStateOf(data.automation.links) }
     var enabled by remember { mutableStateOf(data.automation.enabled) }
@@ -105,21 +101,9 @@ fun AutomationScreen(
     var pan by remember {
         mutableStateOf(with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) })
     }
-    var pending by remember { mutableStateOf<String?>(null) }
+    var linkFrom by remember { mutableStateOf<String?>(null) }
+    var linkPoint by remember { mutableStateOf<Offset?>(null) }
     var showAdd by remember { mutableStateOf(false) }
-    var access by remember {
-        mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName))
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                access = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     fun updateNode(id: String, transform: (AutomationNode) -> AutomationNode) {
         nodes = nodes.map { if (it.id == id) transform(it) else it }
@@ -128,16 +112,45 @@ fun AutomationScreen(
     fun removeNode(id: String) {
         nodes = nodes.filterNot { it.id == id }
         links = links.filterNot { it.from == id || it.to == id }
-        if (pending == id) pending = null
+        if (linkFrom == id) {
+            linkFrom = null
+            linkPoint = null
+        }
     }
 
-    fun connect(rpcId: String) {
-        val from = pending ?: return
-        if (nodes.none { it.id == from && it.isEvent }) return
-        if (links.none { it.from == from && it.to == rpcId }) {
-            links = links + AutomationLink(from, rpcId)
+    fun toScreen(x: Float, y: Float): Offset {
+        val d = density.density
+        return Offset(pan.x + x * d * scale, pan.y + y * d * scale)
+    }
+
+    fun toWorld(point: Offset): Offset {
+        val d = density.density * scale
+        return Offset((point.x - pan.x) / d, (point.y - pan.y) / d)
+    }
+
+    fun startLink(id: String) {
+        val node = nodes.firstOrNull { it.id == id } ?: return
+        linkFrom = id
+        linkPoint = toScreen(node.x + EventWidth.value, node.y + EventAnchorY.value)
+        focusManager.clearFocus()
+    }
+
+    fun endLink() {
+        val from = linkFrom
+        val point = linkPoint
+        linkFrom = null
+        linkPoint = null
+        if (from == null || point == null) return
+        val world = toWorld(point)
+        val target = nodes.firstOrNull { node ->
+            if (node.isEvent) return@firstOrNull false
+            val dx = node.x - world.x
+            val dy = (node.y + RpcAnchorY.value) - world.y
+            kotlin.math.hypot(dx, dy) <= 44f
+        } ?: return
+        if (links.none { it.from == from && it.to == target.id }) {
+            links = links + AutomationLink(from, target.id)
         }
-        pending = null
     }
 
     fun addEvent() {
@@ -183,6 +196,12 @@ fun AutomationScreen(
             Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
+                    detectTapGestures {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                    }
+                }
+                .pointerInput(Unit) {
                     detectTransformGestures { centroid, panChange, zoom, _ ->
                         val next = (scale * zoom).coerceIn(0.42f, 1.7f)
                         val factor = next / scale
@@ -210,8 +229,8 @@ fun AutomationScreen(
                     val from = byId[link.from] ?: continue
                     val to = byId[link.to] ?: continue
                     if (!from.isEvent || to.isEvent) continue
-                    val start = Offset((from.x + EventWidth.value) * d, (from.y + AnchorY.value) * d)
-                    val end = Offset(to.x * d, (to.y + AnchorY.value) * d)
+                    val start = Offset((from.x + EventWidth.value) * d, (from.y + EventAnchorY.value) * d)
+                    val end = Offset(to.x * d, (to.y + RpcAnchorY.value) * d)
                     val path = Path().apply {
                         moveTo(start.x, start.y)
                         val bend = (end.x - start.x) * 0.5f
@@ -232,11 +251,17 @@ fun AutomationScreen(
                         node = node,
                         modifier = Modifier.offset(x = node.x.dp, y = node.y.dp),
                         scale = scale,
-                        pending = pending == node.id,
+                        linking = linkFrom == node.id,
                         onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
-                        onStartLink = { pending = if (pending == node.id) null else node.id }
+                        onLinkStart = { startLink(node.id) },
+                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * scale) },
+                        onLinkEnd = { endLink() },
+                        onLinkCancel = {
+                            linkFrom = null
+                            linkPoint = null
+                        }
                     )
                 } else {
                     RpcNode(
@@ -244,12 +269,32 @@ fun AutomationScreen(
                         presets = data.presets,
                         modifier = Modifier.offset(x = node.x.dp, y = node.y.dp),
                         scale = scale,
-                        pending = pending,
+                        linking = linkFrom != null,
                         onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
                         onDelete = { removeNode(node.id) },
-                        onChange = { updated -> updateNode(node.id) { updated } },
-                        onConnect = { connect(node.id) }
+                        onChange = { updated -> updateNode(node.id) { updated } }
                     )
+                }
+            }
+        }
+
+        if (linkFrom != null && linkPoint != null) {
+            val source = nodes.firstOrNull { it.id == linkFrom }
+            if (source != null) {
+                val start = toScreen(source.x + EventWidth.value, source.y + EventAnchorY.value)
+                val end = linkPoint ?: Offset.Zero
+                Canvas(Modifier.fillMaxSize()) {
+                    val path = Path().apply {
+                        moveTo(start.x, start.y)
+                        val bend = (end.x - start.x) * 0.5f
+                        cubicTo(start.x + bend, start.y, end.x - bend, end.y, end.x, end.y)
+                    }
+                    drawPath(
+                        path = path,
+                        color = RichXColors.TextPrimary.copy(alpha = 0.75f),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawCircle(RichXColors.TextPrimary, radius = 5.dp.toPx(), center = end)
                 }
             }
         }
@@ -284,39 +329,7 @@ fun AutomationScreen(
             })
         }
 
-        if (!access) {
-            Row(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 78.dp, start = 16.dp, end = 16.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(RichXColors.Surface)
-                    .border(1.dp, RichXColors.Stroke, RoundedCornerShape(18.dp))
-                    .clickable {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    }
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Notifications, contentDescription = null, tint = RichXColors.TextPrimary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "Permita o acesso às notificações para detectar músicas",
-                    color = RichXColors.TextPrimary,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text("Abrir", color = RichXColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        if (pending != null) {
+        if (linkFrom != null) {
             Row(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -325,13 +338,10 @@ fun AutomationScreen(
                     .clip(CircleShape)
                     .background(RichXColors.SurfaceSoft)
                     .border(1.dp, RichXColors.StrokeStrong, CircleShape)
-                    .clickable { pending = null }
                     .padding(horizontal = 16.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Toque na entrada de um RPC", color = RichXColors.TextPrimary, fontSize = 12.sp)
-                Spacer(Modifier.width(10.dp))
-                Icon(Icons.Filled.Close, contentDescription = "Cancelar", tint = RichXColors.TextTertiary, modifier = Modifier.size(14.dp))
+                Text("Solte na pontinha do RPC", color = RichXColors.TextPrimary, fontSize = 12.sp)
             }
         }
 
@@ -382,7 +392,7 @@ fun AutomationScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Adicione um evento, escolha o RPC e ligue os dois. O RichX troca a presença quando o evento acontecer.",
+                    "Adicione um evento, escolha o RPC e arraste a pontinha do evento até o RPC. O RichX lê os RPCs ativos na sua conta do Discord.",
                     color = RichXColors.TextSecondary,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
@@ -403,7 +413,7 @@ fun AutomationScreen(
                 InfoRow(
                     icon = Icons.Filled.Notifications,
                     title = "Evento",
-                    subtitle = "Quando ouvir, jogar, assistir ou transmitir",
+                    subtitle = "Quando um RPC da sua conta estiver ativo",
                     onClick = {
                         addEvent()
                         showAdd = false
@@ -428,11 +438,14 @@ private fun EventNode(
     node: AutomationNode,
     modifier: Modifier,
     scale: Float,
-    pending: Boolean,
+    linking: Boolean,
     onMove: (Float, Float) -> Unit,
     onDelete: () -> Unit,
     onChange: (AutomationNode) -> Unit,
-    onStartLink: () -> Unit
+    onLinkStart: () -> Unit,
+    onLinkDrag: (Offset) -> Unit,
+    onLinkEnd: () -> Unit,
+    onLinkCancel: () -> Unit
 ) {
     val density = LocalDensity.current
     Box(modifier.width(EventWidth)) {
@@ -441,7 +454,7 @@ private fun EventNode(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
                 .background(RichXColors.Surface)
-                .border(1.dp, if (pending) RichXColors.TextPrimary.copy(alpha = 0.55f) else RichXColors.Stroke, RoundedCornerShape(22.dp))
+                .border(1.dp, if (linking) RichXColors.TextPrimary.copy(alpha = 0.55f) else RichXColors.Stroke, RoundedCornerShape(22.dp))
                 .padding(14.dp)
         ) {
             Row(
@@ -450,7 +463,7 @@ private fun EventNode(
                     .pointerInput(node.id, scale) {
                         detectDragGestures { change, drag ->
                             change.consume()
-                            val d = density.density * scale
+                            val d = density.density
                             onMove(drag.x / d, drag.y / d)
                         }
                     },
@@ -483,14 +496,6 @@ private fun EventNode(
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            MonoLabel("ONDE", color = RichXColors.TextTertiary, fontSize = 8)
-            Spacer(Modifier.height(5.dp))
-            RichTextField(
-                value = node.source,
-                onValueChange = { onChange(node.copy(source = it)) },
-                placeholder = "Spotify, YouTube Music…"
-            )
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MonoLabel("CONDIÇÕES", color = RichXColors.TextTertiary, fontSize = 8, modifier = Modifier.weight(1f))
@@ -537,13 +542,23 @@ private fun EventNode(
         }
         Box(
             Modifier
-                .align(Alignment.CenterEnd)
-                .offset(x = 9.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 9.dp, y = EventAnchorY - 10.dp)
                 .size(20.dp)
                 .clip(CircleShape)
-                .background(if (pending) RichXColors.TextPrimary else RichXColors.SurfaceSoft)
+                .background(if (linking) RichXColors.TextPrimary else RichXColors.SurfaceSoft)
                 .border(1.dp, RichXColors.StrokeStrong, CircleShape)
-                .clickable(onClick = onStartLink)
+                .pointerInput(node.id, scale) {
+                    detectDragGestures(
+                        onDragStart = { onLinkStart() },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            onLinkDrag(drag)
+                        },
+                        onDragEnd = { onLinkEnd() },
+                        onDragCancel = { onLinkCancel() }
+                    )
+                }
         )
     }
 }
@@ -652,14 +667,13 @@ private fun ConditionRow(
 @Composable
 private fun RpcNode(
     node: AutomationNode,
-    presets: List<com.richx.app.data.Preset>,
+    presets: List<Preset>,
     modifier: Modifier,
     scale: Float,
-    pending: String?,
+    linking: Boolean,
     onMove: (Float, Float) -> Unit,
     onDelete: () -> Unit,
-    onChange: (AutomationNode) -> Unit,
-    onConnect: () -> Unit
+    onChange: (AutomationNode) -> Unit
 ) {
     val density = LocalDensity.current
     val selected = presets.firstOrNull { it.id == node.presetId }
@@ -672,93 +686,124 @@ private fun RpcNode(
                 .background(RichXColors.Surface)
                 .border(
                     1.dp,
-                    if (pending != null) RichXColors.TextPrimary.copy(alpha = 0.45f) else RichXColors.Stroke,
+                    if (linking) RichXColors.TextPrimary.copy(alpha = 0.45f) else RichXColors.Stroke,
                     RoundedCornerShape(20.dp)
                 )
-                .padding(13.dp)
         ) {
-            Row(
+            Box(
                 Modifier
                     .fillMaxWidth()
-                    .pointerInput(node.id, scale) {
-                        detectDragGestures { change, drag ->
-                            change.consume()
-                            val d = density.density * scale
-                            onMove(drag.x / d, drag.y / d)
-                        }
-                    },
-                verticalAlignment = Alignment.CenterVertically
+                    .height(104.dp)
+                    .background(RichXColors.SurfaceSoft)
             ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(RichXColors.TextTertiary))
-                Spacer(Modifier.width(8.dp))
-                MonoLabel("RPC", color = RichXColors.TextSecondary, fontSize = 9)
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = "Remover RPC",
-                    tint = RichXColors.TextTertiary,
-                    modifier = Modifier.size(16.dp).clickable(onClick = onDelete)
-                )
+                val art = selected?.artwork.orEmpty()
+                if (art.isNotBlank()) {
+                    AsyncImage(
+                        model = art,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = RichXColors.TextTertiary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        MonoLabel("RPC CUSTOM", color = RichXColors.TextTertiary, fontSize = 8)
+                    }
+                }
             }
-            Spacer(Modifier.height(11.dp))
-            Box {
-                Column(
+            Column(Modifier.padding(13.dp)) {
+                Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(RichXColors.SurfaceSoft)
-                        .clickable { menu = true }
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        selected?.name?.takeIf { it.isNotBlank() } ?: "Escolher cartão",
-                        color = if (selected != null) RichXColors.TextPrimary else RichXColors.TextTertiary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        selected?.subtitle?.takeIf { it.isNotBlank() } ?: "Preset do RichX",
-                        color = RichXColors.TextSecondary,
-                        fontSize = 10.sp,
-                        maxLines = 1
-                    )
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (presets.isEmpty()) {
-                        DropdownMenuItem(
-                            text = { Text("Nenhum preset criado", color = RichXColors.TextSecondary, fontSize = 13.sp) },
-                            onClick = { menu = false }
-                        )
-                    }
-                    presets.forEach { preset ->
-                        DropdownMenuItem(
-                            text = { Text(preset.name.ifBlank { "Sem nome" }, color = RichXColors.TextPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                onChange(node.copy(presetId = preset.id))
-                                menu = false
+                        .pointerInput(node.id, scale) {
+                            detectDragGestures { change, drag ->
+                                change.consume()
+                                val d = density.density
+                                onMove(drag.x / d, drag.y / d)
                             }
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(RichXColors.TextTertiary))
+                    Spacer(Modifier.width(8.dp))
+                    MonoLabel("RPC", color = RichXColors.TextSecondary, fontSize = 9)
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "Remover RPC",
+                        tint = RichXColors.TextTertiary,
+                        modifier = Modifier.size(16.dp).clickable(onClick = onDelete)
+                    )
+                }
+                Spacer(Modifier.height(9.dp))
+                Box {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(RichXColors.SurfaceSoft)
+                            .clickable { menu = true }
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            selected?.name?.takeIf { it.isNotBlank() } ?: "Escolher cartão",
+                            color = if (selected != null) RichXColors.TextPrimary else RichXColors.TextTertiary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            selected?.subtitle?.takeIf { it.isNotBlank() } ?: "Preset do RichX",
+                            color = RichXColors.TextSecondary,
+                            fontSize = 10.sp,
+                            maxLines = 1
                         )
                     }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (presets.isEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("Nenhum preset criado", color = RichXColors.TextSecondary, fontSize = 13.sp) },
+                                onClick = { menu = false }
+                            )
+                        }
+                        presets.forEach { preset ->
+                            DropdownMenuItem(
+                                text = { Text(preset.name.ifBlank { "Sem nome" }, color = RichXColors.TextPrimary, fontSize = 13.sp) },
+                                onClick = {
+                                    onChange(node.copy(presetId = preset.id))
+                                    menu = false
+                                }
+                            )
+                        }
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
+                MonoLabel(
+                    if (selected == null) "ESCOLHA UM CARTÃO" else "PRONTO",
+                    color = RichXColors.TextTertiary,
+                    fontSize = 8
+                )
             }
-            Spacer(Modifier.height(9.dp))
-            MonoLabel(
-                if (selected == null) "ESCOLHA UM CARTÃO" else "PRONTO",
-                color = RichXColors.TextTertiary,
-                fontSize = 8
-            )
         }
         Box(
             Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = (-9).dp)
+                .align(Alignment.TopStart)
+                .offset(x = (-9).dp, y = RpcAnchorY - 10.dp)
                 .size(20.dp)
                 .clip(CircleShape)
-                .background(if (pending != null) RichXColors.TextPrimary else RichXColors.SurfaceSoft)
+                .background(if (linking) RichXColors.TextPrimary else RichXColors.SurfaceSoft)
                 .border(1.dp, RichXColors.StrokeStrong, CircleShape)
-                .clickable(onClick = onConnect)
         )
     }
 }

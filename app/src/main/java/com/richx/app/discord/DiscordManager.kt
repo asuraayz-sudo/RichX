@@ -50,6 +50,13 @@ import java.util.concurrent.TimeUnit
 const val DEFAULT_RICHX_APP_ID = "962990036020756480"
 const val IMGUR_CLIENT_ID = "d70305e7c3ac5c6"
 
+data class PresenceActivity(
+    val type: Int,
+    val name: String,
+    val details: String,
+    val state: String
+)
+
 data class DiscordSelf(
     val id: String,
     val username: String,
@@ -83,6 +90,9 @@ class DiscordManager {
 
     private val _self = MutableStateFlow<DiscordSelf?>(null)
     val self: StateFlow<DiscordSelf?> = _self.asStateFlow()
+
+    private val _accountActivities = MutableStateFlow<List<PresenceActivity>>(emptyList())
+    val accountActivities: StateFlow<List<PresenceActivity>> = _accountActivities.asStateFlow()
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -119,6 +129,7 @@ class DiscordManager {
         val tokenChanged = token != newToken
         token = newToken
         activities = buildActivities(preset, startedAt)
+        _accountActivities.value = parseActivities(activities)
         running = true
         if (tokenChanged || webSocket == null) {
             reconnectAttempts = 0
@@ -158,7 +169,21 @@ class DiscordManager {
         sequence = null
         lastPresencePayload = null
         _self.value = null
+        _accountActivities.value = emptyList()
         _state.value = State.Idle
+    }
+
+    private fun parseActivities(source: List<JsonObject>): List<PresenceActivity> = source.map { activity ->
+        PresenceActivity(
+            type = activity["type"]?.jsonPrimitive?.intOrNull ?: 0,
+            name = activity["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            details = activity["details"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            state = activity["state"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        )
+    }
+
+    fun clearAccountActivities() {
+        _accountActivities.value = emptyList()
     }
 
     fun clearError() {
@@ -255,6 +280,16 @@ class DiscordManager {
                         _self.value = self
                         _state.value = State.Connected(self?.tag ?: "Discord")
                         sendPresence()
+                    }
+
+                    "PRESENCE_UPDATE" -> {
+                        val d = payload["d"]?.jsonObject ?: return
+                        val userId = d["user"]?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull
+                        val selfId = _self.value?.id
+                        if (selfId != null && userId == selfId) {
+                            val list = d["activities"]?.jsonArray?.map { it.jsonObject }.orEmpty()
+                            _accountActivities.value = parseActivities(list)
+                        }
                     }
                 }
             }
