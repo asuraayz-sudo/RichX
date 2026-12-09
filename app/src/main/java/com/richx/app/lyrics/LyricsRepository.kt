@@ -14,7 +14,7 @@ data class LyricLine(val timeMs: Long, val text: String)
 
 data class Lyrics(val lines: List<LyricLine>, val source: String) {
     fun lineAt(progressMs: Long): LyricLine? =
-        lines.lastOrNull { it.timeMs <= progressMs + 120 } ?: lines.firstOrNull()
+        lines.lastOrNull { it.timeMs <= progressMs + 120 }
 }
 
 object LyricsRepository {
