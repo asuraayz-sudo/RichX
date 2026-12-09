@@ -323,19 +323,23 @@ fun AutomationScreen(
         } else {
             density
         }
+        val contentModifier = if (editing) {
+            Modifier
+                .offset { IntOffset(pan.x.roundToInt(), pan.y.roundToInt()) }
+                .requiredSize(2000.dp)
+        } else {
+            Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = pan.x
+                    translationY = pan.y
+                    transformOrigin = TransformOrigin(0f, 0f)
+                }
+                .requiredSize(2000.dp)
+        }
         CompositionLocalProvider(LocalDensity provides contentDensity) {
-            Box(
-                Modifier
-                    .graphicsLayer {
-                        val visualScale = if (editing) 1f else scale
-                        scaleX = visualScale
-                        scaleY = visualScale
-                        translationX = pan.x
-                        translationY = pan.y
-                        transformOrigin = TransformOrigin(0f, 0f)
-                    }
-                    .requiredSize(2000.dp)
-            ) {
+            Box(contentModifier) {
             Canvas(Modifier.fillMaxSize()) {
                 val d = density.density * (if (editing) scale else 1f)
                 val byId = nodes.associateBy { it.id }
