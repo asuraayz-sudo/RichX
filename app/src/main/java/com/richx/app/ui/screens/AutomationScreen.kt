@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,9 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +69,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -185,10 +187,12 @@ fun AutomationScreen(
                 if (node.isEvent || node.isLyrics) return@firstOrNull false
                 val dx = node.x - world.x
                 val dy = (node.y + RpcAnchorY.value) - world.y
-                val nearDot = kotlin.math.hypot(dx, dy) <= 44f
-                val onCard = world.x >= node.x - 14f &&
-                    world.x <= node.x + RpcWidth.value + 14f &&
-                    world.y >= node.y - 14f &&
+                val hitRadius = 32f / scale
+                val nearDot = kotlin.math.hypot(dx, dy) <= hitRadius
+                val margin = 10f / scale
+                val onCard = world.x >= node.x - margin &&
+                    world.x <= node.x + RpcWidth.value + margin &&
+                    world.y >= node.y - margin &&
                     world.y <= node.y + 300f
                 nearDot || onCard
             }
@@ -197,10 +201,12 @@ fun AutomationScreen(
                 if (!node.isLyrics) return@firstOrNull false
                 val dx = node.x - world.x
                 val dy = (node.y + LyricsAnchorY.value) - world.y
-                val nearDot = kotlin.math.hypot(dx, dy) <= 44f
-                val onCard = world.x >= node.x - 14f &&
-                    world.x <= node.x + LyricsWidth.value + 14f &&
-                    world.y >= node.y - 14f &&
+                val hitRadius = 32f / scale
+                val nearDot = kotlin.math.hypot(dx, dy) <= hitRadius
+                val margin = 10f / scale
+                val onCard = world.x >= node.x - margin &&
+                    world.x <= node.x + LyricsWidth.value + margin &&
+                    world.y >= node.y - margin &&
                     world.y <= node.y + 220f
                 nearDot || onCard
             }
@@ -296,7 +302,7 @@ fun AutomationScreen(
                 }
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, panChange, zoom, _ ->
-                        val next = (scale * zoom).coerceIn(0.42f, 1.7f)
+                        val next = (scale * zoom).coerceIn(0.02f, 3f)
                         val factor = next / scale
                         pan = centroid + (pan - centroid) * factor + panChange
                         scale = next
@@ -304,19 +310,16 @@ fun AutomationScreen(
                 }
         )
 
-        Box(
-            Modifier
-                .size(2000.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = pan.x
-                    translationY = pan.y
-                    transformOrigin = TransformOrigin(0f, 0f)
-                }
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density * scale, density.fontScale)
         ) {
+            Box(
+                Modifier
+                    .offset { IntOffset(pan.x.roundToInt(), pan.y.roundToInt()) }
+                    .requiredSize(2000.dp)
+            ) {
             Canvas(Modifier.fillMaxSize()) {
-                val d = density.density
+                val d = density.density * scale
                 val byId = nodes.associateBy { it.id }
                 for (link in links) {
                     val from = byId[link.from] ?: continue
@@ -357,7 +360,7 @@ fun AutomationScreen(
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
                         onLinkStart = { startLink(node.id) },
-                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * scale) },
+                        onLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta) },
                         onLinkEnd = { endLink() },
                         onLinkCancel = {
                             linkFrom = null
@@ -391,7 +394,7 @@ fun AutomationScreen(
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
                         onLyricsLinkStart = { startLink(node.id) },
-                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * scale) },
+                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta) },
                         onLyricsLinkEnd = { endLink() },
                         onLyricsLinkCancel = {
                             linkFrom = null
@@ -399,6 +402,7 @@ fun AutomationScreen(
                         }
                     )
                 }
+            }
             }
         }
 
