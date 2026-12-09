@@ -1,5 +1,7 @@
 package com.richx.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -78,11 +82,16 @@ import com.richx.app.ui.components.MonoLabel
 import com.richx.app.ui.components.RichSwitch
 import com.richx.app.ui.components.RichTextField
 import com.richx.app.ui.theme.RichXColors
+import java.io.File
+import java.util.UUID
 
 private val EventWidth = 256.dp
 private val RpcWidth = 192.dp
+private val LyricsWidth = 208.dp
 private val EventAnchorY = 22.dp
 private val RpcAnchorY = 46.dp
+private val RpcLyricsAnchorY = 148.dp
+private val LyricsAnchorY = 24.dp
 private val Fields = listOf("name" to "Nome da atividade", "details" to "Detalhes", "state" to "Estado")
 private val EventTypes = listOf(2 to "Ouvindo", 0 to "Jogando", 3 to "Assistindo", 1 to "Transmitindo")
 
@@ -94,6 +103,7 @@ fun AutomationScreen(
     onSave: (AutomationGraph) -> Unit
 ) {
     val density = LocalDensity.current
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var nodes by remember { mutableStateOf(data.automation.nodes) }
@@ -108,6 +118,7 @@ fun AutomationScreen(
     var linkPoint by remember { mutableStateOf<Offset?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var lrcTarget by remember { mutableStateOf<String?>(null) }
 
     fun updateNode(id: String, transform: (AutomationNode) -> AutomationNode) {
         nodes = nodes.map { if (it.id == id) transform(it) else it }
@@ -120,6 +131,21 @@ fun AutomationScreen(
             linkFrom = null
             linkPoint = null
         }
+    }
+
+    val lrcPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = lrcTarget
+        lrcTarget = null
+        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        val dir = File(context.filesDir, "lyrics").apply { mkdirs() }
+        val file = File(dir, UUID.randomUUID().toString() + ".lrc")
+        val copied = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            } ?: return@runCatching false
+            true
+        }.getOrDefault(false)
+        if (copied) updateNode(target) { it.copy(lrcPath = file.absolutePath) }
     }
 
     fun toScreen(x: Float, y: Float): Offset {
@@ -135,7 +161,9 @@ fun AutomationScreen(
     fun startLink(id: String) {
         val node = nodes.firstOrNull { it.id == id } ?: return
         linkFrom = id
-        linkPoint = toScreen(node.x + EventWidth.value, node.y + EventAnchorY.value)
+        val x = if (node.isEvent) node.x + EventWidth.value else node.x + RpcWidth.value
+        val y = if (node.isEvent) node.y + EventAnchorY.value else node.y + RpcLyricsAnchorY.value
+        linkPoint = toScreen(x, y)
         focusManager.clearFocus()
     }
 
@@ -145,20 +173,41 @@ fun AutomationScreen(
         linkFrom = null
         linkPoint = null
         if (from == null || point == null) return
+        val source = nodes.firstOrNull { it.id == from } ?: return
         val world = toWorld(point)
-        val target = nodes.firstOrNull { node ->
-            if (node.isEvent) return@firstOrNull false
-            val dx = node.x - world.x
-            val dy = (node.y + RpcAnchorY.value) - world.y
-            val nearDot = kotlin.math.hypot(dx, dy) <= 44f
-            val onCard = world.x >= node.x - 14f &&
-                world.x <= node.x + RpcWidth.value + 14f &&
-                world.y >= node.y - 14f &&
-                world.y <= node.y + 300f
-            nearDot || onCard
+        val target = if (source.isEvent) {
+            nodes.firstOrNull { node ->
+                if (node.isEvent || node.isLyrics) return@firstOrNull false
+                val dx = node.x - world.x
+                val dy = (node.y + RpcAnchorY.value) - world.y
+                val nearDot = kotlin.math.hypot(dx, dy) <= 44f
+                val onCard = world.x >= node.x - 14f &&
+                    world.x <= node.x + RpcWidth.value + 14f &&
+                    world.y >= node.y - 14f &&
+                    world.y <= node.y + 300f
+                nearDot || onCard
+            }
+        } else {
+            nodes.firstOrNull { node ->
+                if (!node.isLyrics) return@firstOrNull false
+                val dx = node.x - world.x
+                val dy = (node.y + LyricsAnchorY.value) - world.y
+                val nearDot = kotlin.math.hypot(dx, dy) <= 44f
+                val onCard = world.x >= node.x - 14f &&
+                    world.x <= node.x + LyricsWidth.value + 14f &&
+                    world.y >= node.y - 14f &&
+                    world.y <= node.y + 220f
+                nearDot || onCard
+            }
         } ?: return
-        if (links.none { it.from == from && it.to == target.id }) {
-            links = links + AutomationLink(from, target.id)
+        if (source.isEvent) {
+            if (links.none { it.from == from && it.to == target.id }) {
+                links = links + AutomationLink(from, target.id)
+            }
+        } else {
+            links = links.filterNot { link ->
+                link.from == from && nodes.firstOrNull { it.id == link.to }?.isLyrics == true
+            } + AutomationLink(from, target.id)
         }
     }
 
@@ -184,6 +233,23 @@ fun AutomationScreen(
             y = center.y - 130f
         )
     }
+
+    fun addLyrics() {
+        val center = canvasCenter()
+        nodes = nodes + AutomationNode(
+            kind = "lyrics",
+            x = center.x - LyricsWidth.value / 2f,
+            y = center.y - 90f
+        )
+    }
+
+    val lyricsOutlets = links.mapNotNull { link ->
+        val from = nodes.firstOrNull { it.id == link.from }
+        val to = nodes.firstOrNull { it.id == link.to }
+        if (from != null && from.isEvent && from.lyricsEnabled && from.activityType == 2 &&
+            to != null && !to.isEvent && !to.isLyrics
+        ) link.to else null
+    }.toSet()
 
     Box(Modifier.fillMaxSize().background(RichXColors.Bg).onSizeChanged { canvasSize = it }) {
         Canvas(Modifier.fillMaxSize()) {
@@ -243,9 +309,17 @@ fun AutomationScreen(
                 for (link in links) {
                     val from = byId[link.from] ?: continue
                     val to = byId[link.to] ?: continue
-                    if (!from.isEvent || to.isEvent) continue
-                    val start = Offset((from.x + EventWidth.value) * d, (from.y + EventAnchorY.value) * d)
-                    val end = Offset(to.x * d, (to.y + RpcAnchorY.value) * d)
+                    val start: Offset
+                    val end: Offset
+                    if (from.isEvent && !to.isEvent && !to.isLyrics) {
+                        start = Offset((from.x + EventWidth.value) * d, (from.y + EventAnchorY.value) * d)
+                        end = Offset(to.x * d, (to.y + RpcAnchorY.value) * d)
+                    } else if (!from.isEvent && !from.isLyrics && to.isLyrics) {
+                        start = Offset((from.x + RpcWidth.value) * d, (from.y + RpcLyricsAnchorY.value) * d)
+                        end = Offset(to.x * d, (to.y + LyricsAnchorY.value) * d)
+                    } else {
+                        continue
+                    }
                     val path = Path().apply {
                         moveTo(start.x, start.y)
                         val bend = (end.x - start.x) * 0.5f
@@ -278,6 +352,20 @@ fun AutomationScreen(
                             linkPoint = null
                         }
                     )
+                } else if (node.isLyrics) {
+                    LyricsNode(
+                        node = node,
+                        modifier = Modifier.offset(x = node.x.dp, y = node.y.dp),
+                        scale = scale,
+                        linking = linkFrom != null,
+                        onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
+                        onDelete = { removeNode(node.id) },
+                        onChange = { updated -> updateNode(node.id) { updated } },
+                        onPickLrc = {
+                            lrcTarget = node.id
+                            lrcPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*"))
+                        }
+                    )
                 } else {
                     RpcNode(
                         node = node,
@@ -285,9 +373,18 @@ fun AutomationScreen(
                         modifier = Modifier.offset(x = node.x.dp, y = node.y.dp),
                         scale = scale,
                         linking = linkFrom != null,
+                        lyricsOutlet = node.id in lyricsOutlets,
+                        lyricsLinking = linkFrom == node.id,
                         onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
                         onDelete = { removeNode(node.id) },
-                        onChange = { updated -> updateNode(node.id) { updated } }
+                        onChange = { updated -> updateNode(node.id) { updated } },
+                        onLyricsLinkStart = { startLink(node.id) },
+                        onLyricsLinkDrag = { delta -> linkPoint = linkPoint?.plus(delta * scale) },
+                        onLyricsLinkEnd = { endLink() },
+                        onLyricsLinkCancel = {
+                            linkFrom = null
+                            linkPoint = null
+                        }
                     )
                 }
             }
@@ -312,7 +409,9 @@ fun AutomationScreen(
         if (linkFrom != null && linkPoint != null) {
             val source = nodes.firstOrNull { it.id == linkFrom }
             if (source != null) {
-                val start = toScreen(source.x + EventWidth.value, source.y + EventAnchorY.value)
+                val sx = if (source.isEvent) source.x + EventWidth.value else source.x + RpcWidth.value
+                val sy = if (source.isEvent) source.y + EventAnchorY.value else source.y + RpcLyricsAnchorY.value
+                val start = toScreen(sx, sy)
                 val end = linkPoint ?: Offset.Zero
                 Canvas(Modifier.fillMaxSize()) {
                     val path = Path().apply {
@@ -347,7 +446,8 @@ fun AutomationScreen(
                     letterSpacing = (-0.4).sp
                 )
                 MonoLabel(
-                    "${nodes.count { it.isEvent }} EVENTOS · ${nodes.count { !it.isEvent }} RPCS",
+                    "${nodes.count { it.isEvent }} EVENTOS · ${nodes.count { !it.isEvent && !it.isLyrics }} RPCS" +
+                        if (nodes.any { it.isLyrics }) " · ${nodes.count { it.isLyrics }} LETRAS" else "",
                     color = RichXColors.TextTertiary,
                     fontSize = 9
                 )
@@ -372,7 +472,13 @@ fun AutomationScreen(
                     .padding(horizontal = 16.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Solte na pontinha do RPC", color = RichXColors.TextPrimary, fontSize = 12.sp)
+                val source = nodes.firstOrNull { it.id == linkFrom }
+                Text(
+                    if (source?.isEvent == true) "Solte na pontinha do RPC"
+                    else "Solte na pontinha da Letra RPC",
+                    color = RichXColors.TextPrimary,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -423,7 +529,7 @@ fun AutomationScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Adicione um evento, escolha o RPC e arraste a pontinha do evento até o RPC. O RichX lê os RPCs ativos na sua conta do Discord.",
+                    "Adicione um evento, escolha o RPC e arraste a pontinha do evento até o RPC. Ative ♪ no evento Ouvindo para conectar uma Letra RPC.",
                     color = RichXColors.TextSecondary,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
@@ -456,6 +562,15 @@ fun AutomationScreen(
                     subtitle = "Um cartão de preset para ativar",
                     onClick = {
                         addRpc()
+                        showAdd = false
+                    }
+                )
+                InfoRow(
+                    icon = Icons.Filled.Search,
+                    title = "Letra RPC",
+                    subtitle = "Sincroniza a letra no Estado de um RPC custom",
+                    onClick = {
+                        addLyrics()
                         showAdd = false
                     }
                 )
@@ -545,6 +660,16 @@ private fun EventNode(
                 ConditionRow(
                     condition = condition,
                     canRemove = node.conditions.size > 1,
+                    showLyricsButton = index == 0 && node.activityType == 2,
+                    lyricsEnabled = node.lyricsEnabled,
+                    onToggleLyrics = {
+                        val enabling = !node.lyricsEnabled
+                        if (enabling && node.activityType != 2) {
+                            onChange(node.copy(activityType = 2, lyricsEnabled = true))
+                        } else {
+                            onChange(node.copy(lyricsEnabled = enabling))
+                        }
+                    },
                     onChange = { updated ->
                         val list = node.conditions.toMutableList()
                         list[index] = updated
@@ -618,6 +743,9 @@ private fun TypeChip(label: String, selected: Boolean, modifier: Modifier = Modi
 private fun ConditionRow(
     condition: AutomationCondition,
     canRemove: Boolean,
+    showLyricsButton: Boolean = false,
+    lyricsEnabled: Boolean = false,
+    onToggleLyrics: (() -> Unit)? = null,
     onChange: (AutomationCondition) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -676,6 +804,28 @@ private fun ConditionRow(
                     fontSize = 9.sp
                 )
             }
+            if (showLyricsButton && onToggleLyrics != null) {
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (lyricsEnabled) RichXColors.TextPrimary else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (lyricsEnabled) Color.Transparent else RichXColors.StrokeStrong,
+                            RoundedCornerShape(9.dp)
+                        )
+                        .clickable(onClick = onToggleLyrics)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        "♪",
+                        color = if (lyricsEnabled) RichXColors.Bg else RichXColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
             Spacer(Modifier.weight(1f))
             if (canRemove) {
                 Icon(
@@ -702,9 +852,15 @@ private fun RpcNode(
     modifier: Modifier,
     scale: Float,
     linking: Boolean,
+    lyricsOutlet: Boolean,
+    lyricsLinking: Boolean,
     onMove: (Float, Float) -> Unit,
     onDelete: () -> Unit,
-    onChange: (AutomationNode) -> Unit
+    onChange: (AutomationNode) -> Unit,
+    onLyricsLinkStart: () -> Unit,
+    onLyricsLinkDrag: (Offset) -> Unit,
+    onLyricsLinkEnd: () -> Unit,
+    onLyricsLinkCancel: () -> Unit
 ) {
     val density = LocalDensity.current
     val selected = presets.firstOrNull { it.id == node.presetId }
@@ -831,6 +987,148 @@ private fun RpcNode(
             Modifier
                 .align(Alignment.TopStart)
                 .offset(x = (-9).dp, y = RpcAnchorY - 10.dp)
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(if (linking) RichXColors.TextPrimary else RichXColors.SurfaceSoft)
+                .border(1.dp, RichXColors.StrokeStrong, CircleShape)
+        )
+        if (lyricsOutlet) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 9.dp, y = RpcLyricsAnchorY - 10.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(if (lyricsLinking) RichXColors.TextPrimary else RichXColors.SurfaceSoft)
+                    .border(1.dp, RichXColors.StrokeStrong, CircleShape)
+                    .pointerInput(node.id, scale) {
+                        detectDragGestures(
+                            onDragStart = { onLyricsLinkStart() },
+                            onDrag = { change, drag ->
+                                change.consume()
+                                onLyricsLinkDrag(drag)
+                            },
+                            onDragEnd = { onLyricsLinkEnd() },
+                            onDragCancel = { onLyricsLinkCancel() }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("♪", color = RichXColors.TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsNode(
+    node: AutomationNode,
+    modifier: Modifier,
+    scale: Float,
+    linking: Boolean,
+    onMove: (Float, Float) -> Unit,
+    onDelete: () -> Unit,
+    onChange: (AutomationNode) -> Unit,
+    onPickLrc: () -> Unit
+) {
+    val density = LocalDensity.current
+    val fileName = node.lrcPath.takeIf { it.isNotBlank() }?.let { File(it).name }
+    Box(modifier.width(LyricsWidth)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(RichXColors.Surface)
+                .border(1.dp, if (linking) RichXColors.TextPrimary.copy(alpha = 0.55f) else RichXColors.Stroke, RoundedCornerShape(20.dp))
+                .padding(14.dp)
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .pointerInput(node.id, scale) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            val d = density.density
+                            onMove(drag.x / d, drag.y / d)
+                        }
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(RichXColors.TextPrimary))
+                Spacer(Modifier.width(8.dp))
+                MonoLabel("LETRA RPC", color = RichXColors.TextSecondary, fontSize = 9)
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = "Remover Letra RPC",
+                    tint = RichXColors.TextTertiary,
+                    modifier = Modifier.size(16.dp).clickable(onClick = onDelete)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            MonoLabel("ESTADO DO RPC", color = RichXColors.TextTertiary, fontSize = 8)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Usa Detalhes do Ouvindo",
+                color = RichXColors.TextPrimary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp
+            )
+            Text(
+                "LRCLIB + lyrics.ovh",
+                color = RichXColors.TextTertiary,
+                fontSize = 10.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            if (fileName == null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(RichXColors.SurfaceSoft)
+                        .clickable(onClick = onPickLrc)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Importar .lrc", color = RichXColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Text(
+                    fileName,
+                    color = RichXColors.TextPrimary,
+                    fontSize = 10.sp,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Trocar .lrc",
+                        color = RichXColors.TextSecondary,
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onPickLrc)
+                            .padding(horizontal = 7.dp, vertical = 5.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "Remover",
+                        color = RichXColors.TextTertiary,
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onChange(node.copy(lrcPath = "")) }
+                            .padding(horizontal = 7.dp, vertical = 5.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            MonoLabel("CONECTE NA PONTINHA DO RPC", color = RichXColors.TextTertiary, fontSize = 8)
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .offset(x = (-9).dp, y = LyricsAnchorY - 10.dp)
                 .size(20.dp)
                 .clip(CircleShape)
                 .background(if (linking) RichXColors.TextPrimary else RichXColors.SurfaceSoft)

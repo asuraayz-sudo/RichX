@@ -93,10 +93,14 @@ data class AutomationNode(
     val source: String = "Spotify",
     val matchAll: Boolean = true,
     val conditions: List<AutomationCondition> = listOf(AutomationCondition()),
-    val presetId: String? = null
+    val presetId: String? = null,
+    val lyricsEnabled: Boolean = false,
+    val lrcPath: String = ""
 ) {
     val isEvent: Boolean
         get() = kind == "event"
+    val isLyrics: Boolean
+        get() = kind == "lyrics"
 }
 
 @Serializable

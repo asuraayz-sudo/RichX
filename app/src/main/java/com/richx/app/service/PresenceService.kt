@@ -16,9 +16,11 @@ import androidx.core.app.ServiceCompat
 import com.richx.app.MainActivity
 import com.richx.app.R
 import com.richx.app.RichXApp
+import com.richx.app.data.Account
 import com.richx.app.data.AppData
 import com.richx.app.data.AutomationNode
 import com.richx.app.data.Preset
+import com.richx.app.lyrics.LyricsRepository
 import com.richx.app.discord.PresenceActivity
 import com.richx.app.util.AppLog
 import com.richx.app.discord.DEFAULT_RICHX_APP_ID
@@ -42,6 +44,15 @@ class PresenceService : Service() {
     private var stateJob: Job? = null
     private var mediaJob: Job? = null
     private var automationJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var appliedAccount: Account? = null
+    private var appliedPreset: Preset? = null
+    private var appliedStartedAt = 0L
+    private var lyricsOverrideActive = false
+    private var lyricsLastLine: String? = null
+    private var lyricsLastSentAt = 0L
+    private var lyricsTrackKey: String? = null
+    private var lyricsMissingKey: String? = null
     private var lastSignature: String? = null
     private var lastAutomationKey: String? = null
     private var lastAutomationAt = 0L
@@ -71,6 +82,12 @@ class PresenceService : Service() {
         }
         automationJob = scope.launch {
             app.discord.accountActivities.collect { activities -> evaluateAutomation(activities) }
+        }
+        lyricsJob = scope.launch {
+            while (isActive) {
+                runCatching { syncLyrics() }
+                kotlinx.coroutines.delay(1_000L)
+            }
         }
     }
 
@@ -132,7 +149,9 @@ class PresenceService : Service() {
             val activity = match.activity
             val target = graph.links
                 .filter { it.from == event.id }
-                .mapNotNull { link -> graph.nodes.firstOrNull { it.id == link.to && !it.isEvent }?.presetId }
+                .mapNotNull { link ->
+                    graph.nodes.firstOrNull { it.id == link.to && !it.isEvent && !it.isLyrics }?.presetId
+                }
                 .firstOrNull { id -> snapshot.presets.any { it.id == id } }
             if (target == null) {
                 AppLog.d("AUTO", "evento ${event.id.take(6)} casou mas sem RPC de destino")
@@ -265,6 +284,14 @@ class PresenceService : Service() {
             val mediaMode = effective.activityType in 2..3 && effective.mediaDurationSeconds > 0
             val startedAt = if (mediaMode) System.currentTimeMillis()
                 else data.presenceStartedAt ?: System.currentTimeMillis()
+            appliedAccount = account
+            appliedPreset = resolved
+            appliedStartedAt = startedAt
+            lyricsOverrideActive = false
+            lyricsLastLine = null
+            lyricsLastSentAt = 0L
+            lyricsTrackKey = null
+            lyricsMissingKey = null
             app.discord.apply(account, resolved, startedAt)
             AppLog.d("RPC", "presença enviada")
             warnIfImagesFailed(effective, resolved)
@@ -280,6 +307,107 @@ class PresenceService : Service() {
                 }
             }
         }
+    }
+
+    private suspend fun syncLyrics() {
+        val data = snapshot
+        if (!data.enabled || !data.automation.enabled) {
+            restoreLyrics()
+            return
+        }
+        val account = appliedAccount ?: return
+        val base = appliedPreset ?: return
+        val activeId = data.activePresetId ?: run { restoreLyrics(); return }
+        if (base.id != activeId) {
+            restoreLyrics()
+            return
+        }
+        val graph = data.automation
+        var rpcNode: AutomationNode? = null
+        var lyricsNode: AutomationNode? = null
+        for (link in graph.links) {
+            val rpc = graph.nodes.firstOrNull { it.id == link.from } ?: continue
+            if (rpc.isEvent || rpc.isLyrics || rpc.presetId != activeId) continue
+            val lyrics = graph.nodes.firstOrNull { it.id == link.to && it.isLyrics } ?: continue
+            val enabled = graph.links.any { eventLink ->
+                if (eventLink.to != rpc.id) return@any false
+                val event = graph.nodes.firstOrNull { it.id == eventLink.from }
+                event != null && event.isEvent && event.lyricsEnabled && event.activityType == 2
+            }
+            if (enabled) {
+                rpcNode = rpc
+                lyricsNode = lyrics
+                break
+            }
+        }
+        if (rpcNode == null || lyricsNode == null) {
+            restoreLyrics()
+            return
+        }
+        val activities = app.discord.accountActivities.value
+        val activity = activities.firstOrNull { !it.own && it.type == 2 && it.details.isNotBlank() }
+        if (activity == null) {
+            restoreLyrics()
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (activity.endsAt > 0 && now > activity.endsAt + 2_000L) {
+            restoreLyrics()
+            return
+        }
+        val title = activity.details.trim()
+        val artist = activity.state.trim()
+        val duration = (activity.endsAt - activity.startedAt).takeIf { it in 10_000..3_600_000 } ?: 0L
+        val progress = if (activity.startedAt > 0) {
+            (now - activity.startedAt).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
+        } else 0L
+        val trackKey = "$title|$artist"
+        if (trackKey != lyricsTrackKey) {
+            lyricsTrackKey = trackKey
+            lyricsLastLine = null
+            lyricsMissingKey = null
+        }
+        var lyrics = lyricsNode.lrcPath.takeIf { it.isNotBlank() }?.let { path ->
+            withContext(Dispatchers.IO) { LyricsRepository.local(path) }
+        }
+        if (lyrics == null) {
+            val artistOptions = listOf(
+                artist,
+                artist.substringBefore(" • ").trim(),
+                artist.substringBefore(",").trim()
+            ).filter { it.isNotBlank() }.distinct()
+            for (candidate in artistOptions) {
+                lyrics = LyricsRepository.fetch(title, candidate, duration)
+                if (lyrics != null) break
+            }
+        }
+        if (lyrics == null) {
+            if (lyricsMissingKey != trackKey) {
+                lyricsMissingKey = trackKey
+                AppLog.d("AUTO", "letra não encontrada · '$title' / '$artist'")
+            }
+            restoreLyrics()
+            return
+        }
+        val line = lyrics.lineAt(progress) ?: run { restoreLyrics(); return }
+        val text = line.text.ifBlank { "♪" }.take(128)
+        if (text == lyricsLastLine) return
+        if (now - lyricsLastSentAt < 5_000L) return
+        lyricsLastLine = text
+        lyricsLastSentAt = now
+        lyricsOverrideActive = true
+        app.discord.apply(account, base.copy(state = text), appliedStartedAt)
+        AppLog.d("AUTO", "letra ${lyrics.source} · " + text.take(48))
+    }
+
+    private fun restoreLyrics() {
+        if (!lyricsOverrideActive) return
+        lyricsOverrideActive = false
+        lyricsLastLine = null
+        lyricsLastSentAt = 0L
+        val account = appliedAccount ?: return
+        val base = appliedPreset ?: return
+        app.discord.apply(account, base, appliedStartedAt)
     }
 
     private var lastImageWarning: String? = null
@@ -388,6 +516,7 @@ class PresenceService : Service() {
         dataJob?.cancel()
         stateJob?.cancel()
         mediaJob?.cancel()
+        lyricsJob?.cancel()
         app.discord.stop()
         scope.cancel()
         super.onDestroy()

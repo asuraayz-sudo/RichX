@@ -55,7 +55,10 @@ data class PresenceActivity(
     val name: String,
     val details: String,
     val state: String,
-    val cardName: String = ""
+    val startedAt: Long = 0L,
+    val endsAt: Long = 0L,
+    val cardName: String = "",
+    val own: Boolean = false
 )
 
 data class DiscordSelf(
@@ -212,6 +215,8 @@ class DiscordManager {
             name = activity["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             details = activity["details"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             state = activity["state"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            startedAt = activity["timestamps"]?.jsonObject?.get("start")?.jsonPrimitive?.longOrNull ?: 0L,
+            endsAt = activity["timestamps"]?.jsonObject?.get("end")?.jsonPrimitive?.longOrNull ?: 0L,
             cardName = cardName
         )
     }
@@ -245,7 +250,7 @@ class DiscordManager {
     private fun publishActivities(source: List<JsonObject>) {
         val parsed = parseActivities(source).map { activity ->
             if (activity.name == ownActivityName && ownPresetName.isNotBlank()) {
-                activity.copy(cardName = ownPresetName)
+                activity.copy(cardName = ownPresetName, own = true)
             } else activity
         }
         _accountActivities.value = parsed
