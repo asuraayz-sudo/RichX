@@ -114,17 +114,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun automationWanted(data: AppData): Boolean =
+        data.automation.enabled && data.automation.autoStart &&
+            data.automation.links.isNotEmpty() && data.activeAccount != null
+
     fun switchAccount(id: String) {
         viewModelScope.launch {
             repository.setActiveAccount(id)
-            if (data.value.enabled) startService()
+            if (data.value.enabled || automationWanted(data.value)) startService()
         }
     }
 
     fun setEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setEnabled(enabled)
-            if (enabled) {
+            if (enabled || automationWanted(data.value)) {
                 startService()
             } else {
                 stopService()
@@ -135,7 +139,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun stopPresence() {
         viewModelScope.launch {
             repository.setEnabled(false)
-            stopService()
+            if (automationWanted(data.value)) startService() else stopService()
         }
     }
 
@@ -159,13 +163,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveAutomation(graph: AutomationGraph) {
         viewModelScope.launch {
             repository.update { it.copy(automation = graph) }
+            if (graph.enabled && graph.autoStart && graph.links.isNotEmpty() && data.value.activeAccount != null) {
+                startService()
+            }
         }
     }
 
     fun deletePreset(id: String) {
         viewModelScope.launch {
             repository.deletePreset(id)
-            if (data.value.activePresetId == null) stopService()
+            if (data.value.activePresetId == null && !automationWanted(data.value)) stopService()
         }
     }
 

@@ -97,6 +97,7 @@ fun AutomationScreen(
     var nodes by remember { mutableStateOf(data.automation.nodes) }
     var links by remember { mutableStateOf(data.automation.links) }
     var enabled by remember { mutableStateOf(data.automation.enabled) }
+    var autoStart by remember { mutableStateOf(data.automation.autoStart) }
     var scale by remember { mutableFloatStateOf(0.72f) }
     var pan by remember {
         mutableStateOf(with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) })
@@ -283,6 +284,22 @@ fun AutomationScreen(
             }
         }
 
+        Row(
+            Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(top = 78.dp, start = 16.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(RichXColors.Surface)
+                .border(1.dp, RichXColors.Stroke, RoundedCornerShape(16.dp))
+                .padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Iniciar RPC sozinho", color = RichXColors.TextSecondary, fontSize = 11.sp)
+            Spacer(Modifier.width(6.dp))
+            RichSwitch(autoStart, { autoStart = it })
+        }
+
         if (linkFrom != null && linkPoint != null) {
             val source = nodes.firstOrNull { it.id == linkFrom }
             if (source != null) {
@@ -329,7 +346,7 @@ fun AutomationScreen(
             RichSwitch(enabled, { enabled = it })
             Spacer(Modifier.width(6.dp))
             CircleIconButton(Icons.Filled.Check, onClick = {
-                onSave(AutomationGraph(enabled = enabled, nodes = nodes, links = links))
+                onSave(AutomationGraph(enabled = enabled, autoStart = autoStart, nodes = nodes, links = links))
                 onBack()
             })
         }

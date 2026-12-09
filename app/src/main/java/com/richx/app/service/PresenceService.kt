@@ -79,12 +79,12 @@ class PresenceService : Service() {
             lastAutomationKey = null
             return
         }
-        if (!graph.enabled || !snapshot.enabled) return
+        if (!graph.enabled) return
         if (graph.links.isEmpty()) {
             AppLog.d("AUTO", "fluxo tem eventos mas nenhuma conexão")
             return
         }
-        if (snapshot.activePresetId != null && snapshot.activePresetId == automationTarget) return
+        if (snapshot.enabled && snapshot.activePresetId != null && snapshot.activePresetId == automationTarget) return
         val events = graph.nodes.filter { it.isEvent }
         if (events.isEmpty()) return
         val activityKey = activities.joinToString(";") {
@@ -119,7 +119,7 @@ class PresenceService : Service() {
             val key = "$activityKey|${event.id}|$target"
             if (key == lastAutomationKey) return
             lastAutomationKey = key
-            if (target == snapshot.activePresetId) return
+            if (snapshot.enabled && target == snapshot.activePresetId) return
             val now = System.currentTimeMillis()
             if (now - lastAutomationAt < 5_000L) return
             lastAutomationAt = now
@@ -162,9 +162,20 @@ class PresenceService : Service() {
     private fun sync(data: AppData) {
         val account = data.activeAccount
         val preset = data.activePreset
+        val monitorAutomation = data.automation.enabled && data.automation.autoStart &&
+            data.automation.links.isNotEmpty() && account != null
         if (!data.enabled) {
             mediaJob?.cancel()
             mediaJob = null
+            if (monitorAutomation && account != null) {
+                val signature = "monitor:${account.id}:${account.token.hashCode()}"
+                if (signature != lastSignature) {
+                    lastSignature = signature
+                    app.discord.monitor(account)
+                    goForeground(buildNotification("Automação ativa", "Aguardando um evento para iniciar o RPC"))
+                }
+                return
+            }
             app.discord.stop()
             lastSignature = null
             stopSelf()
@@ -243,6 +254,17 @@ class PresenceService : Service() {
     private fun updateNotification(state: DiscordManager.State) {
         val preset = snapshot.activePreset
         val account = snapshot.activeAccount
+        if (!snapshot.enabled && snapshot.automation.enabled && snapshot.automation.autoStart) {
+            val (title, text) = when (state) {
+                is DiscordManager.State.Idle -> "RichX • automação" to "Automação ligada"
+                is DiscordManager.State.Connecting -> "RichX • automação" to "Conectando ao Discord…"
+                is DiscordManager.State.Reconnecting -> "RichX • automação" to "Reconectando ao Discord…"
+                is DiscordManager.State.Connected -> "RichX • automação" to "Aguardando um evento para iniciar o RPC"
+                is DiscordManager.State.Error -> "RichX • atenção" to state.message
+            }
+            goForeground(buildNotification(title, text))
+            return
+        }
         val (title, text) = when (state) {
             is DiscordManager.State.Idle -> "RichX" to "Presença parada"
             is DiscordManager.State.Connecting -> "RichX" to "Conectando ao Discord…"

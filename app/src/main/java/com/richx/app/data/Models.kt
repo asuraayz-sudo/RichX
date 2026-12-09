@@ -108,6 +108,7 @@ data class AutomationLink(
 @Serializable
 data class AutomationGraph(
     val enabled: Boolean = true,
+    val autoStart: Boolean = false,
     val nodes: List<AutomationNode> = emptyList(),
     val links: List<AutomationLink> = emptyList()
 )

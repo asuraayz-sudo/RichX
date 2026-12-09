@@ -145,6 +145,23 @@ class DiscordManager {
         }
     }
 
+    fun monitor(account: Account) {
+        val newToken = normalizeToken(account.token)
+        if (newToken.isBlank()) return
+        val tokenChanged = token != newToken
+        val mustReconnect = tokenChanged || webSocket == null || activities.isNotEmpty()
+        token = newToken
+        activities = emptyList()
+        ownPresetName = ""
+        ownActivityName = ""
+        _accountActivities.value = emptyList()
+        running = true
+        if (mustReconnect) {
+            reconnectAttempts = 0
+            connect()
+        }
+    }
+
     fun stop() {
         val socket = webSocket
         if (socket != null) {
@@ -186,6 +203,21 @@ class DiscordManager {
             details = activity["details"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             state = activity["state"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             cardName = cardName
+        )
+    }
+
+    private fun publishPresenceActivities(source: List<JsonObject>) {
+        val activities = parseActivities(source).map { activity ->
+            if (activity.name == ownActivityName && ownPresetName.isNotBlank()) {
+                activity.copy(cardName = ownPresetName)
+            } else activity
+        }
+        _accountActivities.value = activities
+        AppLog.d(
+            "AUTO",
+            "presença Discord · " + (activities.joinToString(" / ") {
+                "tipo=${it.type} nome='${it.name}' detalhes='${it.details}' estado='${it.state}'"
+            }.ifBlank { "nenhuma atividade" })
         )
     }
 
@@ -295,11 +327,21 @@ class DiscordManager {
                         val selfId = _self.value?.id
                         if (selfId != null && userId == selfId) {
                             val list = d["activities"]?.jsonArray?.map { it.jsonObject }.orEmpty()
-                            _accountActivities.value = parseActivities(list).map { activity ->
-                                if (activity.name == ownActivityName && ownPresetName.isNotBlank()) {
-                                    activity.copy(cardName = ownPresetName)
-                                } else activity
+                            publishPresenceActivities(list)
+                        }
+                    }
+
+                    "GUILD_CREATE" -> {
+                        val d = payload["d"]?.jsonObject ?: return
+                        val selfId = _self.value?.id ?: return
+                        val presence = d["presences"]?.jsonArray
+                            ?.map { it.jsonObject }
+                            ?.firstOrNull {
+                                it["user"]?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull == selfId
                             }
+                        if (presence != null) {
+                            val list = presence["activities"]?.jsonArray?.map { it.jsonObject }.orEmpty()
+                            publishPresenceActivities(list)
                         }
                     }
                 }
