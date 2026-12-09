@@ -1,6 +1,8 @@
 package com.richx.app.ui
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -19,7 +21,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,6 +63,7 @@ import com.richx.app.ui.screens.PresetsScreen
 import com.richx.app.ui.screens.SettingsScreen
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.AppLog
+import com.richx.app.util.UpdateChecker
 
 @Composable
 fun RichXRoot() {
@@ -67,6 +77,8 @@ fun RichXRoot() {
     val route = backStack?.destination?.route
     val topLevel = setOf("home", "presets", "accounts", "settings")
     val app = context.applicationContext as RichXApp
+    var update by remember { mutableStateOf<UpdateChecker.Update?>(null) }
+    LaunchedEffect(Unit) { update = UpdateChecker.check(context) }
     val animatedImageLoader = LocalImageLoader.current
     val staticImageLoader = remember(app) { app.staticImageLoader }
     val freezeAllGifs = data.freezeGifs && data.freezeGifsEverywhere
@@ -294,4 +306,36 @@ fun RichXRoot() {
         }
     }
 }
+
+    update?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { update = null },
+            containerColor = RichXColors.SurfaceElevated,
+            title = {
+                Text("Atualizar agora?", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+            },
+            text = {
+                Text(
+                    "A versão ${pending.version} do RichX está disponível.",
+                    color = RichXColors.TextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(pending.url))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                    update = null
+                }) { Text("Atualizar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { update = null }) {
+                    Text("Depois", color = RichXColors.TextSecondary)
+                }
+            }
+        )
+    }
 }

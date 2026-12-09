@@ -102,7 +102,7 @@ class PresenceService : Service() {
     )
 
     private fun evaluateAutomation(source: List<PresenceActivity>) {
-        val activities = if (lyricsOverrideActive) source.filterNot { it.own } else source
+        val activities = source.filterNot { it.own }
         val graph = snapshot.automation
         if (activities.isEmpty()) {
             lastAutomationKey = null
@@ -110,9 +110,13 @@ class PresenceService : Service() {
             return
         }
         cancelAutomationClear()
-        if (!graph.enabled) return
+        if (!graph.enabled) {
+            scheduleAutomationClear()
+            return
+        }
         if (graph.links.isEmpty()) {
             AppLog.d("AUTO", "fluxo tem eventos mas nenhuma conexão")
+            scheduleAutomationClear()
             return
         }
         val events = graph.nodes.filter { it.isEvent }
