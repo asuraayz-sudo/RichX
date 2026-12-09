@@ -40,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -49,17 +48,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.richx.app.ui.components.DottedBackground
 import com.richx.app.ui.theme.RichXColors
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -130,7 +125,6 @@ fun statusBarInset(): Dp =
 @Composable
 fun Modifier.frostSource(state: HazeState): Modifier = hazeSource(state)
 
-@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun FrostedHeader(
     state: HazeState,
@@ -152,7 +146,6 @@ fun FrostedHeader(
                 ) {
                     blurEnabled = true
                     tints = listOf(HazeTint(RichXColors.Bg.copy(alpha = 0.14f)))
-                    inputScale = HazeInputScale.Fixed(0.6f)
                     progressive = HazeProgressive.verticalGradient(
                         startIntensity = 1f,
                         endIntensity = 0f
@@ -243,43 +236,25 @@ fun ArtworkBackdrop(
                 transitionSpec = { fadeIn(tween(700)) togetherWith fadeOut(tween(700)) },
                 label = "artwork"
             ) { art ->
-                val context = LocalContext.current
-                val request = remember(art) {
-                    ImageRequest.Builder(context)
-                        .data(art)
-                        .size(360, 640)
-                        .allowRgb565(true)
-                        .build()
-                }
-                Box(
-                    Modifier
+                AsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
                             scaleX = zoom
                             scaleY = zoom
                             translationY = -scroll * 0.35f
                         }
-                ) {
-                    AsyncImage(
-                        model = request,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxSize(0.34f)
-                            .then(
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    Modifier.blur(11.dp)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .graphicsLayer {
-                                scaleX = 3f
-                                scaleY = 3f
+                        .then(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                Modifier.blur(34.dp)
+                            } else {
+                                Modifier
                             }
-                    )
-                }
+                        )
+                )
             }
             Box(
                 Modifier
