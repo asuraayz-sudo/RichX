@@ -74,6 +74,13 @@ class PresenceService : Service() {
         }
     }
 
+    private data class AutoMatch(
+        val event: AutomationNode,
+        val activity: PresenceActivity,
+        val priority: Int,
+        val label: String
+    )
+
     private fun evaluateAutomation(activities: List<PresenceActivity>) {
         val graph = snapshot.automation
         if (activities.isEmpty()) {
@@ -99,6 +106,7 @@ class PresenceService : Service() {
                 "tipo=${it.type} nome='${it.name}' card='${it.cardName}' detalhes='${it.details}' estado='${it.state}'"
             }
         )
+        val matches = mutableListOf<AutoMatch>()
         for (event in events) {
             val conditionsLog = event.conditions.joinToString(", ") {
                 "${it.field}='${it.text}'${if (it.exact) " (=)" else ""}"
@@ -110,7 +118,18 @@ class PresenceService : Service() {
                 AppLog.d("AUTO", "evento ${event.id.take(6)} tipo=${event.activityType} sem match · $conditionsLog")
                 continue
             }
-            AppLog.d("AUTO", "evento ${event.id.take(6)} casou · $conditionsLog")
+            val (priority, label) = eventPriority(event)
+            AppLog.d("AUTO", "evento ${event.id.take(6)} casou · prioridade=$label · $conditionsLog")
+            matches += AutoMatch(event, activity, priority, label)
+        }
+        matches.sortWith(
+            compareByDescending<AutoMatch> { it.priority }
+                .thenBy { it.event.y }
+                .thenBy { it.event.x }
+        )
+        for (match in matches) {
+            val event = match.event
+            val activity = match.activity
             val target = graph.links
                 .filter { it.from == event.id }
                 .mapNotNull { link -> graph.nodes.firstOrNull { it.id == link.to && !it.isEvent }?.presetId }
@@ -128,10 +147,35 @@ class PresenceService : Service() {
             lastAutomationAt = now
             automationTarget = target
             automationTargetActivityKey = activityKey
-            AppLog.d("AUTO", "RPC casou · ${activity.name} (${activity.cardName}) → $target")
+            AppLog.d("AUTO", "RPC casou · ${match.label} · ${activity.name} (${activity.cardName}) → $target")
             scope.launch { app.repository.setActivePreset(target) }
             return
         }
+    }
+
+    private fun eventPriority(event: AutomationNode): Pair<Int, String> {
+        val conditions = event.conditions.filter { it.text.isNotBlank() }
+        if (conditions.isEmpty()) return 0 to "sem condições"
+        var priority = 0
+        var label = "sem condições"
+        for (condition in conditions) {
+            val weight = when (condition.field) {
+                "name" -> 3
+                "details" -> 2
+                "state" -> 1
+                else -> 2
+            }
+            if (weight > priority) {
+                priority = weight
+                label = when (condition.field) {
+                    "name" -> "nome"
+                    "details" -> "detalhes"
+                    "state" -> "estado"
+                    else -> "campo antigo"
+                }
+            }
+        }
+        return priority to label
     }
 
     private fun eventMatches(event: AutomationNode, activity: PresenceActivity): Boolean {

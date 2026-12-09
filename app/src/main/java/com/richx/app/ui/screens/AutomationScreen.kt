@@ -56,11 +56,13 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -105,6 +107,7 @@ fun AutomationScreen(
     var linkFrom by remember { mutableStateOf<String?>(null) }
     var linkPoint by remember { mutableStateOf<Offset?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
     fun updateNode(id: String, transform: (AutomationNode) -> AutomationNode) {
         nodes = nodes.map { if (it.id == id) transform(it) else it }
@@ -159,24 +162,30 @@ fun AutomationScreen(
         }
     }
 
+    fun canvasCenter(): Offset {
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) return Offset(140f, 220f)
+        return toWorld(Offset(canvasSize.width / 2f, canvasSize.height / 2f))
+    }
+
     fun addEvent() {
+        val center = canvasCenter()
         nodes = nodes + AutomationNode(
             kind = "event",
-            x = 36f + nodes.size * 14f,
-            y = 154f + nodes.size * 18f
+            x = center.x - EventWidth.value / 2f,
+            y = center.y - 150f
         )
     }
 
     fun addRpc() {
-        val x = (EventWidth.value + 92f)
+        val center = canvasCenter()
         nodes = nodes + AutomationNode(
             kind = "rpc",
-            x = x + nodes.size * 10f,
-            y = 154f + nodes.size * 22f
+            x = center.x - RpcWidth.value / 2f,
+            y = center.y - 130f
         )
     }
 
-    Box(Modifier.fillMaxSize().background(RichXColors.Bg)) {
+    Box(Modifier.fillMaxSize().background(RichXColors.Bg).onSizeChanged { canvasSize = it }) {
         Canvas(Modifier.fillMaxSize()) {
             val step = 30.dp.toPx() * scale
             if (step > 4f) {
