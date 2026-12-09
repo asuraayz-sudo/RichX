@@ -57,6 +57,7 @@ class PresenceService : Service() {
     private var lastAutomationAt = 0L
     private var automationRetryJob: Job? = null
     private var automationClearJob: Job? = null
+    private var presenceStopping = false
     private var automationTarget: String? = null
     private var automationTargetActivityKey: String? = null
     private var snapshot: AppData = AppData()
@@ -220,6 +221,7 @@ class PresenceService : Service() {
         automationTarget = null
         automationTargetActivityKey = null
         lastAutomationKey = null
+        presenceStopping = true
         scope.launch { app.repository.setEnabled(false) }
     }
 
@@ -322,6 +324,7 @@ class PresenceService : Service() {
         val signature = "${account.id}:${account.token.hashCode()}:${preset.id}:${preset.hashCode()}:${data.presenceStartedAt}"
         if (signature == lastSignature) return
         lastSignature = signature
+        presenceStopping = false
         mediaJob?.cancel()
         mediaJob = null
         scope.launch {
@@ -333,7 +336,7 @@ class PresenceService : Service() {
                 app.discord.resolvePresetAssets(effective, account.token, appId)
             }
             AppLog.d("RPC", "resolvido large='" + resolved.largeImage.take(160) + "' small='" + resolved.smallImage.take(160) + "'")
-            if (!snapshot.enabled) return@launch
+            if (!snapshot.enabled || presenceStopping) return@launch
             val mediaMode = effective.activityType in 2..3 && effective.mediaDurationSeconds > 0
             val startedAt = if (mediaMode) System.currentTimeMillis()
                 else data.presenceStartedAt ?: System.currentTimeMillis()
@@ -353,7 +356,7 @@ class PresenceService : Service() {
                     val durationMs = effective.mediaDurationSeconds * 1000L
                     while (isActive) {
                         kotlinx.coroutines.delay(durationMs)
-                        if (!snapshot.enabled) break
+                        if (!snapshot.enabled || presenceStopping) break
                         app.discord.apply(account, resolved, System.currentTimeMillis())
                     }
                 }
@@ -363,8 +366,11 @@ class PresenceService : Service() {
 
     private suspend fun syncLyrics() {
         val data = snapshot
-        if (!data.enabled || !data.automation.enabled) {
-            restoreLyrics()
+        if (!data.enabled || !data.automation.enabled || presenceStopping) {
+            lyricsOverrideActive = false
+            lyricsLastLine = null
+            lyricsTrackKey = null
+            lyricsMissingKey = null
             return
         }
         val account = appliedAccount ?: return
@@ -455,6 +461,7 @@ class PresenceService : Service() {
         if (!lyricsOverrideActive) return
         lyricsOverrideActive = false
         lyricsLastLine = null
+        if (presenceStopping || !snapshot.enabled) return
         val account = appliedAccount ?: return
         val base = appliedPreset ?: return
         app.discord.apply(account, base, appliedStartedAt)
