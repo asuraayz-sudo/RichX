@@ -307,13 +307,13 @@ fun AutomationScreen(
                 .pointerInput(editing) {
                     detectTransformGestures { centroid, panChange, zoom, _ ->
                         if (editing) {
-                            pan += panChange
-                        } else {
-                            val next = (scale * zoom).coerceIn(0.02f, 3f)
-                            val factor = next / scale
-                            pan = centroid + (pan - centroid) * factor + panChange
-                            scale = next
+                            focusManager.clearFocus()
+                            editing = false
                         }
+                        val next = (scale * zoom).coerceIn(0.02f, 3f)
+                        val factor = next / scale
+                        pan = centroid + (pan - centroid) * factor + panChange
+                        scale = next
                     }
                 }
         )
