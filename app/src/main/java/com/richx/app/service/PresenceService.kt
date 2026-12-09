@@ -50,7 +50,6 @@ class PresenceService : Service() {
     private var appliedStartedAt = 0L
     private var lyricsOverrideActive = false
     private var lyricsLastLine: String? = null
-    private var lyricsLastSentAt = 0L
     private var lyricsTrackKey: String? = null
     private var lyricsMissingKey: String? = null
     private var lastSignature: String? = null
@@ -88,7 +87,7 @@ class PresenceService : Service() {
         lyricsJob = scope.launch {
             while (isActive) {
                 runCatching { syncLyrics() }
-                kotlinx.coroutines.delay(100L)
+                kotlinx.coroutines.delay(4_100L)
             }
         }
     }
@@ -303,7 +302,6 @@ class PresenceService : Service() {
             appliedStartedAt = startedAt
             lyricsOverrideActive = false
             lyricsLastLine = null
-            lyricsLastSentAt = 0L
             lyricsTrackKey = null
             lyricsMissingKey = null
             app.discord.apply(account, resolved, startedAt)
@@ -407,9 +405,7 @@ class PresenceService : Service() {
         val line = lyrics.lineAt(progress) ?: run { restoreLyrics(); return }
         val text = line.text.ifBlank { "♪" }.take(128)
         if (text == lyricsLastLine) return
-        if (now - lyricsLastSentAt < 4_100L) return
         lyricsLastLine = text
-        lyricsLastSentAt = now
         lyricsOverrideActive = true
         app.discord.apply(account, base.copy(state = text), appliedStartedAt)
         AppLog.d("AUTO", "letra ${lyrics.source} · " + text.take(48))
@@ -419,7 +415,6 @@ class PresenceService : Service() {
         if (!lyricsOverrideActive) return
         lyricsOverrideActive = false
         lyricsLastLine = null
-        lyricsLastSentAt = 0L
         val account = appliedAccount ?: return
         val base = appliedPreset ?: return
         app.discord.apply(account, base, appliedStartedAt)
