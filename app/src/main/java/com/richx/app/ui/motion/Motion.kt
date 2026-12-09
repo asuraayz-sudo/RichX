@@ -48,11 +48,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.richx.app.ui.components.DottedBackground
 import com.richx.app.ui.theme.RichXColors
 import dev.chrisbanes.haze.HazeProgressive
@@ -236,8 +238,16 @@ fun ArtworkBackdrop(
                 transitionSpec = { fadeIn(tween(700)) togetherWith fadeOut(tween(700)) },
                 label = "artwork"
             ) { art ->
+                val context = LocalContext.current
+                val request = remember(art) {
+                    ImageRequest.Builder(context)
+                        .data(art)
+                        .size(360, 640)
+                        .allowRgb565(true)
+                        .build()
+                }
                 AsyncImage(
-                    model = art,
+                    model = request,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
