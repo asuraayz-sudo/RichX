@@ -47,6 +47,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -91,6 +94,7 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private val EventWidth = 256.dp
 private val RpcWidth = 192.dp
@@ -118,6 +122,8 @@ fun AutomationScreen(
     var enabled by remember { mutableStateOf(data.automation.enabled) }
     var autoStart by remember { mutableStateOf(data.automation.autoStart) }
     var scale by remember { mutableFloatStateOf(0.72f) }
+    var previewScale by remember { mutableFloatStateOf(0.72f) }
+    var previewing by remember { mutableStateOf(false) }
     var pan by remember {
         mutableStateOf(with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) })
     }
@@ -157,11 +163,11 @@ fun AutomationScreen(
 
     fun toScreen(x: Float, y: Float): Offset {
         val d = density.density
-        return Offset(pan.x + x * d * scale, pan.y + y * d * scale)
+        return Offset(pan.x + x * d * previewScale, pan.y + y * d * previewScale)
     }
 
     fun toWorld(point: Offset): Offset {
-        val d = density.density * scale
+        val d = density.density * previewScale
         return Offset((point.x - pan.x) / d, (point.y - pan.y) / d)
     }
 
@@ -187,9 +193,9 @@ fun AutomationScreen(
                 if (node.isEvent || node.isLyrics) return@firstOrNull false
                 val dx = node.x - world.x
                 val dy = (node.y + RpcAnchorY.value) - world.y
-                val hitRadius = 32f / scale
+                val hitRadius = 32f / previewScale
                 val nearDot = kotlin.math.hypot(dx, dy) <= hitRadius
-                val margin = 10f / scale
+                val margin = 10f / previewScale
                 val onCard = world.x >= node.x - margin &&
                     world.x <= node.x + RpcWidth.value + margin &&
                     world.y >= node.y - margin &&
@@ -201,9 +207,9 @@ fun AutomationScreen(
                 if (!node.isLyrics) return@firstOrNull false
                 val dx = node.x - world.x
                 val dy = (node.y + LyricsAnchorY.value) - world.y
-                val hitRadius = 32f / scale
+                val hitRadius = 32f / previewScale
                 val nearDot = kotlin.math.hypot(dx, dy) <= hitRadius
-                val margin = 10f / scale
+                val margin = 10f / previewScale
                 val onCard = world.x >= node.x - margin &&
                     world.x <= node.x + LyricsWidth.value + margin &&
                     world.y >= node.y - margin &&
@@ -261,6 +267,14 @@ fun AutomationScreen(
 
     BackHandler { saveAndExit() }
 
+    LaunchedEffect(previewScale, previewing) {
+        if (previewing) {
+            delay(160L)
+            scale = previewScale
+            previewing = false
+        }
+    }
+
     val lyricsOutlets = links.mapNotNull { link ->
         val from = nodes.firstOrNull { it.id == link.from }
         val to = nodes.firstOrNull { it.id == link.to }
@@ -271,7 +285,7 @@ fun AutomationScreen(
 
     Box(Modifier.fillMaxSize().background(RichXColors.Bg).onSizeChanged { canvasSize = it }) {
         Canvas(Modifier.fillMaxSize()) {
-            val step = 30.dp.toPx() * scale
+            val step = 30.dp.toPx() * previewScale
             if (step > 4f) {
                 val startX = ((pan.x % step) + step) % step - step
                 val startY = ((pan.y % step) + step) % step - step
@@ -302,10 +316,11 @@ fun AutomationScreen(
                 }
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, panChange, zoom, _ ->
-                        val next = (scale * zoom).coerceIn(0.02f, 3f)
-                        val factor = next / scale
+                        val next = (previewScale * zoom).coerceIn(0.02f, 3f)
+                        val factor = next / previewScale
                         pan = centroid + (pan - centroid) * factor + panChange
-                        scale = next
+                        previewScale = next
+                        previewing = true
                     }
                 }
         )
@@ -316,6 +331,12 @@ fun AutomationScreen(
             Box(
                 Modifier
                     .offset { IntOffset(pan.x.roundToInt(), pan.y.roundToInt()) }
+                    .graphicsLayer {
+                        val factor = if (scale > 0f) previewScale / scale else 1f
+                        scaleX = factor
+                        scaleY = factor
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
                     .requiredSize(2000.dp)
             ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -522,6 +543,8 @@ fun AutomationScreen(
                 .border(1.dp, RichXColors.Stroke, CircleShape)
                 .clickable {
                     scale = 0.72f
+                    previewScale = 0.72f
+                    previewing = false
                     pan = with(density) { Offset(16.dp.toPx(), 132.dp.toPx()) }
                 },
             contentAlignment = Alignment.Center
