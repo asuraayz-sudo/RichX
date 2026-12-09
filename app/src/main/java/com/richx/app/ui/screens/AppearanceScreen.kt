@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,6 +74,7 @@ fun AppearanceScreen(
                 .verticalScroll(scrollState)
                 .frostSource(hazeState)
                 .padding(horizontal = 24.dp)
+                .navigationBarsPadding()
         ) {
             Spacer(Modifier.height(175.dp + topInset))
 
@@ -217,7 +219,7 @@ fun AppearanceScreen(
                 RichSwitch(data.profileBannerBackground, onProfileBannerBackground)
             }
         }
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(72.dp))
     }
 }
 }
