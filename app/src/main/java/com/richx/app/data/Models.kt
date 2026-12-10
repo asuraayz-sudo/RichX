@@ -152,7 +152,9 @@ data class AppData(
     val profileBannerBackground: Boolean = false,
     val lightTheme: Boolean = false,
     val onboarded: Boolean = false,
-    val automation: AutomationGraph = AutomationGraph()
+    val automation: AutomationGraph = AutomationGraph(),
+    val appIntegrations: List<AppIntegration> = emptyList(),
+    val youtube: YouTubeIntegration = YouTubeIntegration()
 ) {
     val activeAccount: Account?
         get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()

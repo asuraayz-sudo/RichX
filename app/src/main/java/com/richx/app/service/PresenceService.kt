@@ -441,7 +441,8 @@ class PresenceService : Service() {
             it.enabled && it.packageName == foreground && (it.useCustomRpc || it.useNativeRpc)
         }
         if (integration == null) {
-            if (integrationKey != null && !integrationKey.startsWith("yt|")) clearIntegration(account, data)
+            val key = integrationKey
+            if (key != null && !key.startsWith("yt|")) clearIntegration(account, data)
             return
         }
         val custom = if (integration.useCustomRpc) data.presets.firstOrNull { it.id == integration.customPresetId } else null
