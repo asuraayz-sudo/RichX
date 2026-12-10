@@ -465,7 +465,7 @@ class PresenceService : Service() {
                 name = integration.label,
                 activityName = integration.label.ifBlank { integration.packageName },
                 activityType = 0,
-                details = "Jogando",
+                details = "",
                 state = "",
                 largeText = integration.label.take(128),
                 showElapsed = true

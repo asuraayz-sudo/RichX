@@ -187,7 +187,7 @@ fun AppsIntegrationScreen(
             RichSearchField(query, { query = it }, "Buscar aplicativo")
         }
         Spacer(Modifier.height(10.dp))
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             items(apps) { entry ->
                 val configured = data.appIntegrations.any { it.packageName == entry.packageName }
                 Row(
@@ -253,7 +253,7 @@ fun AppIntegrationScreen(
                 }) { Text("Salvar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) }
             }
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             BlueprintCanvas {
                 EventNode(context, packageName, label)
                 Connector()
@@ -487,7 +487,7 @@ fun YouTubeIntegrationScreen(
             subtitle = "Rich Presence do vídeo em reprodução",
             onBack = onBack
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
