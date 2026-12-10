@@ -272,7 +272,7 @@ private fun HomeHeader(
     val expandedTop = 26.dp
     val scale = 1f + (0.62f - 1f) * c
     val collapsedHeight = with(density) { collapsedHeightPx.toDp() }
-    val collapsedTop = (rowHeight - collapsedHeight * 0.62f) / 2f + 7.dp
+    val collapsedTop = (rowHeight - collapsedHeight * 0.62f) / 2f + 18.dp
     val targetY = collapsedTop - (rowHeight + expandedTop)
     val blurPx = sin(c * PI.toFloat()) * 26f
 
