@@ -92,7 +92,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.richx.app.R
@@ -319,7 +318,7 @@ fun ScreenHeader(
     val density = LocalDensity.current
     var titleHeightPx by remember { mutableIntStateOf(0) }
     val blockHeight = (if (subtitle.isNullOrBlank()) 72.dp else 108.dp) * (1f - c)
-    val scale = lerp(1f, HeaderTitleCollapsedScale, c)
+    val scale = 1f + (HeaderTitleCollapsedScale - 1f) * c
     val titleHeight = with(density) { titleHeightPx.toDp() }
     val collapsedTop = (HeaderRowHeight - titleHeight * HeaderTitleCollapsedScale) / 2f
     val targetY = collapsedTop - (HeaderRowHeight + HeaderExpandedTitleTop)

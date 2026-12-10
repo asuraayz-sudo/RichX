@@ -371,6 +371,17 @@ fun AutomationScreen(
                         onMove = { dx, dy -> updateNode(node.id) { it.copy(x = it.x + dx, y = it.y + dy) } },
                         onDelete = { removeNode(node.id) },
                         onChange = { updated -> updateNode(node.id) { updated } },
+                        onToggleLyrics = { enabling ->
+                            if (!enabling) {
+                                val rpcIds = links.filter { it.from == node.id }.map { it.to }.toSet()
+                                val lyricsIds = nodes.filter { it.isLyrics }.map { it.id }.toSet()
+                                links = links.filterNot { it.from in rpcIds && it.to in lyricsIds }
+                            }
+                            updateNode(node.id) { current ->
+                                if (enabling) current.copy(activityType = 2, lyricsEnabled = true)
+                                else current.copy(lyricsEnabled = false)
+                            }
+                        },
                         onEditCondition = { index, text ->
                             editCondition = ConditionEdit(node.id, index, text)
                         },
@@ -670,6 +681,7 @@ private fun EventNode(
     onMove: (Float, Float) -> Unit,
     onDelete: () -> Unit,
     onChange: (AutomationNode) -> Unit,
+    onToggleLyrics: (Boolean) -> Unit,
     onEditCondition: (Int, String) -> Unit,
     onLinkStart: () -> Unit,
     onLinkDrag: (Offset) -> Unit,
@@ -745,19 +757,7 @@ private fun EventNode(
                     canRemove = node.conditions.size > 1,
                     showLyricsButton = index == 0 && node.activityType == 2,
                     lyricsEnabled = node.lyricsEnabled,
-                    onToggleLyrics = {
-                        val enabling = !node.lyricsEnabled
-                        if (!enabling) {
-                            val rpcIds = links.filter { it.from == node.id }.map { it.to }.toSet()
-                            val lyricsIds = nodes.filter { it.isLyrics }.map { it.id }.toSet()
-                            links = links.filterNot { it.from in rpcIds && it.to in lyricsIds }
-                        }
-                        if (enabling && node.activityType != 2) {
-                            onChange(node.copy(activityType = 2, lyricsEnabled = true))
-                        } else {
-                            onChange(node.copy(lyricsEnabled = enabling))
-                        }
-                    },
+                    onToggleLyrics = { onToggleLyrics(!node.lyricsEnabled) },
                     onEdit = { onEditCondition(index, condition.text) },
                     onChange = { updated ->
                         val list = node.conditions.toMutableList()
