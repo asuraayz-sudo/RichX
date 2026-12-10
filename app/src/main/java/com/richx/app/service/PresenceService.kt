@@ -2,6 +2,12 @@ package com.richx.app.service
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.ComponentName
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -58,6 +64,8 @@ class PresenceService : Service() {
     private var automationRetryJob: Job? = null
     private var automationClearJob: Job? = null
     private var presenceStopping = false
+    private var integrationJob: Job? = null
+    private var integrationKey: String? = null
     private var automationTarget: String? = null
     private var automationTargetActivityKey: String? = null
     private var snapshot: AppData = AppData()
@@ -90,6 +98,12 @@ class PresenceService : Service() {
             while (isActive) {
                 runCatching { syncLyrics() }
                 kotlinx.coroutines.delay(4_100L)
+            }
+        }
+        integrationJob = scope.launch {
+            while (isActive) {
+                runCatching { tickIntegrations() }
+                kotlinx.coroutines.delay(2_000L)
             }
         }
     }
@@ -301,8 +315,10 @@ class PresenceService : Service() {
     private fun sync(data: AppData) {
         val account = data.activeAccount
         val preset = data.activePreset
-        val monitorAutomation = data.automation.enabled && data.automation.autoStart &&
-            data.automation.links.isNotEmpty() && account != null
+        val monitorIntegrations = data.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) } ||
+            (data.youtube.connected && data.youtube.enabled)
+        val monitorAutomation = (data.automation.enabled && data.automation.autoStart &&
+            data.automation.links.isNotEmpty() && account != null) || (monitorIntegrations && account != null)
         if (!data.enabled) {
             mediaJob?.cancel()
             mediaJob = null
@@ -322,6 +338,18 @@ class PresenceService : Service() {
             return
         }
         if (account == null || preset == null) {
+            if (monitorIntegrations && account != null) {
+                val signature = "monitor:${account.id}:${account.token.hashCode()}"
+                if (signature != lastSignature) {
+                    lastSignature = signature
+                    goForeground(buildNotification("Integrações ativas", "Aguardando um app ou vídeo para iniciar o RPC"))
+                    scope.launch {
+                        app.discord.stopAndWait()
+                        app.discord.monitor(account)
+                    }
+                }
+                return
+            }
             beginStop()
             return
         }
@@ -367,6 +395,140 @@ class PresenceService : Service() {
             }
         }
     }
+
+    private suspend fun tickIntegrations() {
+        val data = snapshot
+        val account = data.activeAccount ?: return
+        val appActive = data.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) }
+        val ytActive = data.youtube.connected && data.youtube.enabled
+        if (!appActive && !ytActive) {
+            if (integrationKey != null) clearIntegration(account, data)
+            return
+        }
+
+        if (ytActive) {
+            val yt = resolveYouTube(data)
+            if (yt != null) {
+                val key = "yt|${yt.first}|${yt.second}|${yt.third}|${yt.fourth}"
+                if (key != integrationKey) {
+                    integrationKey = key
+                    val now = System.currentTimeMillis()
+                    val preset = Preset(
+                        id = "__youtube__",
+                        name = "YouTube",
+                        activityName = "YouTube",
+                        activityType = 3,
+                        details = yt.first.take(128),
+                        state = yt.second.take(128),
+                        largeText = if (data.youtube.useChannelIcon) yt.second.take(128) else "YouTube",
+                        showElapsed = false,
+                        mediaDurationSeconds = (yt.third / 1000L).toInt(),
+                        holdMediaProgress = true
+                    )
+                    app.discord.apply(account, preset, now - yt.fourth)
+                    AppLog.d("INTEG", "YouTube · ${yt.first.take(48)}")
+                }
+                return
+            }
+        }
+
+        if (!appActive) {
+            if (integrationKey != null) clearIntegration(account, data)
+            return
+        }
+        val foreground = foregroundPackage()
+        val integration = data.appIntegrations.firstOrNull {
+            it.enabled && it.packageName == foreground && (it.useCustomRpc || it.useNativeRpc)
+        }
+        if (integration == null) {
+            if (integrationKey != null && !integrationKey.startsWith("yt|")) clearIntegration(account, data)
+            return
+        }
+        val custom = if (integration.useCustomRpc) data.presets.firstOrNull { it.id == integration.customPresetId } else null
+        val mode = if (custom != null) "custom:${custom.id}" else if (integration.useNativeRpc) "native" else null
+        if (mode == null) {
+            if (integrationKey != null) clearIntegration(account, data)
+            return
+        }
+        val key = "app|${integration.packageName}|$mode"
+        if (key == integrationKey) return
+        integrationKey = key
+        val now = System.currentTimeMillis()
+        if (custom != null) {
+            app.discord.apply(account, custom, now)
+            AppLog.d("INTEG", "app ${integration.label} · preset ${custom.name}")
+        } else {
+            val native = Preset(
+                id = "__native_${integration.packageName}",
+                name = integration.label,
+                activityName = integration.label.ifBlank { integration.packageName },
+                activityType = 0,
+                details = "Jogando",
+                state = "",
+                largeText = integration.label.take(128),
+                showElapsed = true
+            )
+            app.discord.apply(account, native, now)
+            AppLog.d("INTEG", "app ${integration.label} · RPC nativo")
+        }
+    }
+
+    private suspend fun clearIntegration(account: Account, data: AppData) {
+        integrationKey = null
+        val base = data.activePreset
+        if (data.enabled && base != null) {
+            app.discord.apply(account, base, data.presenceStartedAt ?: System.currentTimeMillis())
+        } else {
+            app.discord.stopAndWait()
+            app.discord.monitor(account)
+        }
+        AppLog.d("INTEG", "RPC da integração removido")
+    }
+
+    private fun foregroundPackage(): String? {
+        val manager = getSystemService(UsageStatsManager::class.java) ?: return null
+        val end = System.currentTimeMillis()
+        val events = runCatching { manager.queryEvents(end - 10_000L, end) }.getOrNull() ?: return null
+        val event = UsageEvents.Event()
+        var latest: String? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+            ) {
+                latest = event.packageName
+            }
+        }
+        return latest
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveYouTube(data: AppData): Quadruple<String, String, Long, Long>? {
+        val manager = getSystemService(MediaSessionManager::class.java) ?: return null
+        val component = ComponentName(this, RichXNotificationListener::class.java)
+        val sessions = runCatching { manager.getActiveSessions(component) }.getOrNull() ?: return null
+        val controller = sessions.firstOrNull { it.packageName == "com.google.android.youtube" } ?: return null
+        val playback = controller.playbackState ?: return null
+        if (playback.state != PlaybackState.STATE_PLAYING) return null
+        val metadata = controller.metadata ?: return null
+        val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            ?: return null
+        val channel = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: "YouTube"
+        var duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
+        if (duration <= 0) duration = 0
+        val elapsed = if (playback.lastPositionUpdateTime > 0) {
+            System.currentTimeMillis() - playback.lastPositionUpdateTime
+        } else 0L
+        var position = playback.position + (elapsed * playback.playbackSpeed).toLong().coerceAtLeast(0)
+        if (position < 0) position = 0
+        if (duration > 0) position = position.coerceAtMost(duration)
+        return Quadruple(title, channel, duration, position)
+    }
+
+    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     private suspend fun syncLyrics() {
         val data = snapshot
@@ -582,6 +744,7 @@ class PresenceService : Service() {
         lyricsJob?.cancel()
         automationRetryJob?.cancel()
         automationClearJob?.cancel()
+        integrationJob?.cancel()
         app.discord.stop()
         scope.cancel()
         super.onDestroy()

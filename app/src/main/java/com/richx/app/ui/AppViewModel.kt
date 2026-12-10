@@ -7,8 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.richx.app.RichXApp
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
+import com.richx.app.data.AppIntegration
 import com.richx.app.data.AutomationGraph
 import com.richx.app.data.Preset
+import com.richx.app.data.YouTubeIntegration
 import com.richx.app.service.PresenceService
 import com.richx.app.util.Appearance
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,7 +39,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             data.map { d ->
-                (d.enabled && d.activeAccount != null && d.activePreset != null) || automationWanted(d)
+                (d.enabled && d.activeAccount != null && d.activePreset != null) ||
+                    automationWanted(d) || integrationWanted(d)
             }
                 .distinctUntilChanged()
                 .collect { wanted ->
@@ -45,6 +48,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
         }
     }
+
+    private fun integrationWanted(d: AppData): Boolean =
+        d.activeAccount != null && (
+            d.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) } ||
+                (d.youtube.connected && d.youtube.enabled)
+            )
 
     private fun startService() = PresenceService.start(getApplication())
 
@@ -186,6 +195,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setProfileBannerBackground(enabled: Boolean) {
         viewModelScope.launch { repository.setProfileBannerBackground(enabled) }
+    }
+
+    fun saveAppIntegration(integration: AppIntegration) {
+        viewModelScope.launch {
+            repository.upsertAppIntegration(integration)
+            PresenceService.start(getApplication())
+        }
+    }
+
+    fun removeAppIntegration(packageName: String) {
+        viewModelScope.launch { repository.removeAppIntegration(packageName) }
+    }
+
+    fun updateYouTube(transform: (YouTubeIntegration) -> YouTubeIntegration) {
+        viewModelScope.launch {
+            repository.updateYouTube(transform)
+            PresenceService.start(getApplication())
+        }
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

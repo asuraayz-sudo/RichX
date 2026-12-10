@@ -89,6 +89,7 @@ fun SettingsScreen(
     onOpenPresets: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenAutomation: () -> Unit,
+    onOpenIntegrations: () -> Unit,
     onExportBackup: (android.net.Uri, (Result<Unit>) -> Unit) -> Unit,
     onImportBackup: (android.net.Uri, (Result<AppData>) -> Unit) -> Unit
 ) {
@@ -391,6 +392,27 @@ fun SettingsScreen(
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
                         onClick = onOpenAutomation
+                    )
+                }
+            }
+        }
+
+        if (rowFilter("Integrações") || rowFilter("Aplicativos") || rowFilter("YouTube")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth(),
+                    color = RichXColors.Surface,
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    InfoRow(
+                        icon = Icons.Filled.PlayArrow,
+                        title = "Integrações",
+                        subtitle = "Aplicativos e YouTube no seu Rich Presence",
+                        trailing = {
+                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
+                        },
+                        onClick = onOpenIntegrations
                     )
                 }
             }

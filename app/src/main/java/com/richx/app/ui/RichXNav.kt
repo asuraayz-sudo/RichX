@@ -60,7 +60,11 @@ import com.richx.app.ui.screens.HomeScreen
 import com.richx.app.ui.screens.LogsScreen
 import com.richx.app.ui.screens.PresetEditorScreen
 import com.richx.app.ui.screens.PresetsScreen
+import com.richx.app.ui.screens.AppIntegrationScreen
+import com.richx.app.ui.screens.AppsIntegrationScreen
+import com.richx.app.ui.screens.IntegrationsScreen
 import com.richx.app.ui.screens.SettingsScreen
+import com.richx.app.ui.screens.YouTubeIntegrationScreen
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.AppLog
 import com.richx.app.util.UpdateChecker
@@ -179,8 +183,47 @@ fun RichXRoot() {
                     onOpenPresets = { navController.navigate("presets") },
                     onOpenLogs = { navController.navigate("logs") },
                     onOpenAutomation = { navController.navigate("automation") },
+                    onOpenIntegrations = { navController.navigate("integrations") },
                     onExportBackup = viewModel::exportBackup,
                     onImportBackup = viewModel::importBackup
+                )
+            }
+
+            composable("integrations") {
+                IntegrationsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenApps = { navController.navigate("integrations/apps") },
+                    onOpenYouTube = { navController.navigate("integrations/youtube") }
+                )
+            }
+
+            composable("integrations/apps") {
+                AppsIntegrationScreen(
+                    data = data,
+                    onBack = { navController.popBackStack() },
+                    onOpenApp = { pkg, label ->
+                        navController.navigate("integration/app/${android.net.Uri.encode(pkg)}/${android.net.Uri.encode(label)}")
+                    }
+                )
+            }
+
+            composable("integration/app/{pkg}/{label}") { entry ->
+                val pkg = android.net.Uri.decode(entry.arguments?.getString("pkg").orEmpty())
+                val label = android.net.Uri.decode(entry.arguments?.getString("label").orEmpty())
+                AppIntegrationScreen(
+                    data = data,
+                    packageName = pkg,
+                    label = label,
+                    onBack = { navController.popBackStack() },
+                    onSave = viewModel::saveAppIntegration
+                )
+            }
+
+            composable("integrations/youtube") {
+                YouTubeIntegrationScreen(
+                    data = data,
+                    onBack = { navController.popBackStack() },
+                    onUpdate = viewModel::updateYouTube
                 )
             }
 

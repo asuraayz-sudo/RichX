@@ -113,6 +113,21 @@ class AppRepository(private val context: Context) {
 
     suspend fun setProfileBannerBackground(enabled: Boolean) = update { it.copy(profileBannerBackground = enabled) }
 
+    suspend fun upsertAppIntegration(integration: AppIntegration) = update { data ->
+        val list = data.appIntegrations.toMutableList()
+        val index = list.indexOfFirst { it.packageName == integration.packageName }
+        if (index >= 0) list[index] = integration else list += integration
+        data.copy(appIntegrations = list)
+    }
+
+    suspend fun removeAppIntegration(packageName: String) = update { data ->
+        data.copy(appIntegrations = data.appIntegrations.filterNot { it.packageName == packageName })
+    }
+
+    suspend fun updateYouTube(transform: (YouTubeIntegration) -> YouTubeIntegration) = update { data ->
+        data.copy(youtube = transform(data.youtube))
+    }
+
     suspend fun setLightTheme(light: Boolean) = update { it.copy(lightTheme = light) }
 
     suspend fun exportBackup(uri: Uri, data: AppData): Result<Unit> = withContext(Dispatchers.IO) {

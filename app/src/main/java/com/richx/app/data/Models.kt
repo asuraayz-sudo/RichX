@@ -121,6 +121,23 @@ data class AutomationGraph(
 )
 
 @Serializable
+data class AppIntegration(
+    val packageName: String = "",
+    val label: String = "",
+    val enabled: Boolean = true,
+    val useCustomRpc: Boolean = false,
+    val customPresetId: String = "",
+    val useNativeRpc: Boolean = false
+)
+
+@Serializable
+data class YouTubeIntegration(
+    val connected: Boolean = false,
+    val enabled: Boolean = false,
+    val useChannelIcon: Boolean = false
+)
+
+@Serializable
 data class AppData(
     val accounts: List<Account> = emptyList(),
     val activeAccountId: String? = null,
