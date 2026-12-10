@@ -72,6 +72,7 @@ import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
+import com.richx.app.ui.tr
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
@@ -330,7 +331,10 @@ private fun HomeHeader(
                     }
             ) {
                 Text(
-                    text = "Bom ver você, ${account?.displayName ?: "visitante"}!",
+                    text = tr(
+                        "Bom ver você, ${account?.displayName ?: "visitante"}!",
+                        "Good to see you, ${account?.displayName ?: "guest"}!"
+                    ),
                     color = RichXColors.TextPrimary,
                     fontSize = 34.sp,
                     lineHeight = 39.sp,
@@ -343,7 +347,7 @@ private fun HomeHeader(
                         .graphicsLayer { alpha = (1f - c * 1.6f).coerceIn(0f, 1f) }
                 )
                 Text(
-                    text = "Início",
+                    text = tr("Início", "Home"),
                     color = RichXColors.TextPrimary,
                     fontSize = 34.sp,
                     lineHeight = 39.sp,

@@ -113,6 +113,8 @@ class AppRepository(private val context: Context) {
 
     suspend fun setProfileBannerBackground(enabled: Boolean) = update { it.copy(profileBannerBackground = enabled) }
 
+    suspend fun setLanguage(language: String) = update { it.copy(language = language) }
+
     suspend fun upsertAppIntegration(integration: AppIntegration) = update { data ->
         val list = data.appIntegrations.toMutableList()
         val index = list.indexOfFirst { it.packageName == integration.packageName }

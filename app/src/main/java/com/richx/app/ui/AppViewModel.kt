@@ -197,6 +197,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setProfileBannerBackground(enabled) }
     }
 
+    fun setLanguage(language: String) {
+        viewModelScope.launch { repository.setLanguage(language) }
+    }
+
     fun saveAppIntegration(integration: AppIntegration) {
         viewModelScope.launch {
             repository.upsertAppIntegration(integration)

@@ -102,6 +102,7 @@ import com.richx.app.ui.motion.rememberDeviceTilt
 import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.formatDate
+import com.richx.app.ui.tr
 import com.richx.app.util.shortId
 import kotlin.math.PI
 import kotlin.math.sin
@@ -749,10 +750,10 @@ fun RichXBottomBar(
     modifier: Modifier = Modifier
 ) {
     val items = listOf(
-        NavItem("home", Icons.Filled.Home, "Início"),
+        NavItem("home", Icons.Filled.Home, tr("Início", "Home")),
         NavItem("presets", null, "Presets"),
-        NavItem("accounts", Icons.Filled.Person, "Contas"),
-        NavItem("settings", Icons.Filled.Settings, "Ajustes")
+        NavItem("accounts", Icons.Filled.Person, tr("Contas", "Accounts")),
+        NavItem("settings", Icons.Filled.Settings, tr("Ajustes", "Settings"))
     )
     Row(
         modifier

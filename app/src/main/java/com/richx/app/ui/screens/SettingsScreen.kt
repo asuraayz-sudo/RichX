@@ -77,7 +77,9 @@ import com.richx.app.ui.motion.FrostedHeader
 import com.richx.app.ui.motion.rememberFrostedState
 import com.richx.app.ui.motion.statusBarInset
 import com.richx.app.ui.motion.rememberHeaderCollapse
+import com.richx.app.ui.languageLabel
 import com.richx.app.ui.theme.RichXColors
+import com.richx.app.ui.tr
 import java.util.Calendar
 
 @Composable
@@ -90,6 +92,7 @@ fun SettingsScreen(
     onOpenLogs: () -> Unit,
     onOpenAutomation: () -> Unit,
     onOpenIntegrations: () -> Unit,
+    onOpenLanguage: () -> Unit,
     onExportBackup: (android.net.Uri, (Result<Unit>) -> Unit) -> Unit,
     onImportBackup: (android.net.Uri, (Result<AppData>) -> Unit) -> Unit
 ) {
@@ -160,7 +163,7 @@ fun SettingsScreen(
     Box(Modifier.fillMaxSize()) {
         FrostedHeader(hazeState, Modifier.fillMaxWidth()) {
         ScreenHeader(
-            title = "Configurações",
+            title = tr("Configurações", "Settings"),
             subtitle = null,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
             collapse = headerCollapse,
@@ -208,7 +211,7 @@ fun SettingsScreen(
             RichSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = "Pesquisar configurações",
+                placeholder = tr("Pesquisar configurações", "Search settings"),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -231,7 +234,7 @@ fun SettingsScreen(
                 padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
             ) {
                 Text(
-                    "Recomendado para você",
+                    tr("Recomendado para você", "Recommended for you"),
                     color = RichXColors.TextSecondary,
                     fontSize = 15.sp
                 )
@@ -246,14 +249,14 @@ fun SettingsScreen(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Aparência",
+                            tr("Aparência", "Appearance"),
                             color = RichXColors.TextPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "Tema, inclinação 3D e efeitos",
+                            tr("Tema, inclinação 3D e efeitos", "Theme, 3D tilt and effects"),
                             color = RichXColors.TextSecondary,
                             fontSize = 13.sp
                         )
@@ -386,8 +389,8 @@ fun SettingsScreen(
                 ) {
                     InfoRow(
                         icon = Icons.Filled.Refresh,
-                        title = "Automatizar",
-                        subtitle = "Troque o RPC quando um evento acontecer",
+                        title = tr("Automatizar", "Automations"),
+                        subtitle = tr("Troque o RPC quando um evento acontecer", "Switch the RPC when an event happens"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
@@ -407,8 +410,8 @@ fun SettingsScreen(
                 ) {
                     InfoRow(
                         icon = Icons.Filled.PlayArrow,
-                        title = "Integrações",
-                        subtitle = "Aplicativos no seu Rich Presence",
+                        title = tr("Integrações", "Integrations"),
+                        subtitle = tr("Aplicativos no seu Rich Presence", "Apps in your Rich Presence"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
@@ -418,7 +421,38 @@ fun SettingsScreen(
             }
         }
 
-        if (rowFilter("Aparência")) {
+        if (rowFilter("Idioma") || rowFilter("Language")) {
+            item {
+                GlassCard(
+                    Modifier.fillMaxWidth().clickable(onClick = onOpenLanguage),
+                    color = RichXColors.Surface,
+                    shape = RoundedCornerShape(24.dp),
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FlagIcon(data.language, Modifier.size(width = 36.dp, height = 25.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            Text(
+                                tr("Idioma", "Language"),
+                                color = RichXColors.TextPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                languageLabel(data.language),
+                                color = RichXColors.TextSecondary,
+                                fontSize = 13.sp
+                            )
+                        }
+                        Icon(Icons.Filled.KeyboardArrowRight, null, tint = RichXColors.TextTertiary)
+                    }
+                }
+            }
+        }
+
+        if (rowFilter("Aparência") || rowFilter("Appearance")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -470,8 +504,8 @@ fun SettingsScreen(
                 ) {
                     InfoRow(
                         icon = Icons.Filled.Person,
-                        title = "Contas",
-                        subtitle = "${data.accounts.size} conta(s) conectada(s)",
+                        title = tr("Contas", "Accounts"),
+                        subtitle = tr("${data.accounts.size} conta(s) conectada(s)", "${data.accounts.size} connected account(s)"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
@@ -491,8 +525,8 @@ fun SettingsScreen(
                 ) {
                     InfoRow(
                         icon = Icons.Filled.Info,
-                        title = "Sobre o RichX",
-                        subtitle = "Versão 1.0.0",
+                        title = tr("Sobre o RichX", "About RichX"),
+                        subtitle = tr("Versão 1.0.0", "Version 1.0.0"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },

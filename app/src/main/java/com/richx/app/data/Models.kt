@@ -146,7 +146,8 @@ data class AppData(
     val lightTheme: Boolean = false,
     val onboarded: Boolean = false,
     val automation: AutomationGraph = AutomationGraph(),
-    val appIntegrations: List<AppIntegration> = emptyList()
+    val appIntegrations: List<AppIntegration> = emptyList(),
+    val language: String = "pt"
 ) {
     val activeAccount: Account?
         get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()

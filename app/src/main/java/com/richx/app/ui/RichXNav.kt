@@ -63,6 +63,7 @@ import com.richx.app.ui.screens.PresetsScreen
 import com.richx.app.ui.screens.AppIntegrationScreen
 import com.richx.app.ui.screens.AppsIntegrationScreen
 import com.richx.app.ui.screens.IntegrationsScreen
+import com.richx.app.ui.screens.LanguageScreen
 import com.richx.app.ui.screens.SettingsScreen
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.AppLog
@@ -100,7 +101,8 @@ fun RichXRoot() {
     }
 
     CompositionLocalProvider(
-        LocalImageLoader provides if (freezeAllGifs) staticImageLoader else animatedImageLoader
+        LocalImageLoader provides if (freezeAllGifs) staticImageLoader else animatedImageLoader,
+        LocalAppLanguage provides data.language
     ) {
     Box(Modifier.fillMaxSize().background(RichXColors.Bg)) {
         NavHost(
@@ -183,8 +185,17 @@ fun RichXRoot() {
                     onOpenLogs = { navController.navigate("logs") },
                     onOpenAutomation = { navController.navigate("automation") },
                     onOpenIntegrations = { navController.navigate("integrations") },
+                    onOpenLanguage = { navController.navigate("language") },
                     onExportBackup = viewModel::exportBackup,
                     onImportBackup = viewModel::importBackup
+                )
+            }
+
+            composable("language") {
+                LanguageScreen(
+                    language = data.language,
+                    onBack = { navController.popBackStack() },
+                    onSelect = viewModel::setLanguage
                 )
             }
 
