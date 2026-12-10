@@ -33,7 +33,7 @@ object UpdateChecker {
                 val tag = json.optString("tag_name").removePrefix("v").removePrefix("V")
                 if (tag.isBlank() || !isNewer(tag, current)) return@withContext null
                 val assets = json.optJSONArray("assets")
-                var url = json.optString("html_url")
+                var url = ""
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val asset = assets.optJSONObject(i) ?: continue

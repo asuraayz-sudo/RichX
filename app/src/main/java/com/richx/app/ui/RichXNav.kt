@@ -1,8 +1,6 @@
 package com.richx.app.ui
 
 import android.app.Activity
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -29,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,6 +37,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -67,7 +69,9 @@ import com.richx.app.ui.screens.LanguageScreen
 import com.richx.app.ui.screens.SettingsScreen
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.AppLog
+import com.richx.app.util.ApkInstaller
 import com.richx.app.util.UpdateChecker
+import java.io.File
 
 @Composable
 fun RichXRoot() {
@@ -82,7 +86,58 @@ fun RichXRoot() {
     val topLevel = setOf("home", "presets", "accounts", "settings")
     val app = context.applicationContext as RichXApp
     var update by remember { mutableStateOf<UpdateChecker.Update?>(null) }
+    var updatePhase by remember { mutableStateOf("idle") }
+    var updateProgress by remember { mutableStateOf(0) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+    var updateApk by remember { mutableStateOf<File?>(null) }
+    var updateAttempt by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { update = UpdateChecker.check(context) }
+    LaunchedEffect(update?.url, updateAttempt) {
+        val pending = update ?: return@LaunchedEffect
+        updatePhase = "downloading"
+        updateProgress = 0
+        updateError = null
+        val result = runCatching {
+            ApkInstaller.download(context, pending.url) { updateProgress = it }
+        }
+        result.onSuccess { file ->
+            updateApk = file
+            if (ApkInstaller.canInstall(context)) {
+                updatePhase = "installing"
+                runCatching { ApkInstaller.install(context, file) }
+                    .onSuccess { update = null }
+                    .onFailure {
+                        updatePhase = "permission"
+                        updateError = it.message
+                    }
+            } else {
+                updatePhase = "permission"
+                ApkInstaller.openInstallPermission(context)
+            }
+        }.onFailure {
+            updatePhase = "error"
+            updateError = it.message ?: "Falha ao baixar a atualização"
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, updatePhase, updateApk) {
+        val observer = LifecycleEventObserver { _, event ->
+            val file = updateApk
+            if (event == Lifecycle.Event.ON_RESUME && updatePhase == "permission" &&
+                file != null && ApkInstaller.canInstall(context)
+            ) {
+                updatePhase = "installing"
+                runCatching { ApkInstaller.install(context, file) }
+                    .onSuccess { update = null }
+                    .onFailure {
+                        updatePhase = "permission"
+                        updateError = it.message
+                    }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val animatedImageLoader = LocalImageLoader.current
     val staticImageLoader = remember(app) { app.staticImageLoader }
     val freezeAllGifs = data.freezeGifs && data.freezeGifsEverywhere
@@ -354,31 +409,77 @@ fun RichXRoot() {
 
     update?.let { pending ->
         AlertDialog(
-            onDismissRequest = { update = null },
+            onDismissRequest = { if (updatePhase != "installing") update = null },
             containerColor = RichXColors.SurfaceElevated,
             title = {
-                Text("Atualizar agora?", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-            },
-            text = {
                 Text(
-                    "A versão ${pending.version} do RichX está disponível.",
-                    color = RichXColors.TextSecondary
+                    if (updatePhase == "error") "Falha na atualização" else "Atualizando RichX",
+                    color = RichXColors.TextPrimary,
+                    fontWeight = FontWeight.SemiBold
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(pending.url))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Versão ${pending.version} disponível.",
+                        color = RichXColors.TextSecondary
+                    )
+                    when (updatePhase) {
+                        "downloading" -> Text(
+                            if (updateProgress > 0) "Baixando... $updateProgress%" else "Baixando...",
+                            color = RichXColors.TextPrimary
+                        )
+                        "permission" -> Text(
+                            if (ApkInstaller.canInstall(context)) {
+                                "Toque em Instalar para concluir."
+                            } else {
+                                "Permita instalar apps desconhecidos para o RichX e volte."
+                            },
+                            color = RichXColors.TextPrimary
+                        )
+                        "installing" -> Text("Abrindo instalador...", color = RichXColors.TextPrimary)
+                        "error" -> Text(
+                            updateError ?: "Não foi possível baixar a atualização.",
+                            color = RichXColors.TextSecondary
                         )
                     }
-                    update = null
-                }) { Text("Atualizar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) }
+                }
+            },
+            confirmButton = {
+                when (updatePhase) {
+                    "permission" -> TextButton(onClick = {
+                        val file = updateApk
+                        if (file != null && ApkInstaller.canInstall(context)) {
+                            updatePhase = "installing"
+                            runCatching { ApkInstaller.install(context, file) }
+                                .onSuccess { update = null }
+                                .onFailure { updateError = it.message }
+                        } else {
+                            ApkInstaller.openInstallPermission(context)
+                        }
+                    }) {
+                        Text(
+                            if (ApkInstaller.canInstall(context)) "Instalar" else "Permitir",
+                            color = RichXColors.TextPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    "error" -> TextButton(onClick = {
+                        updateAttempt += 1
+                    }) {
+                        Text("Tentar novamente", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    }
+                    else -> {}
+                }
             },
             dismissButton = {
-                TextButton(onClick = { update = null }) {
-                    Text("Depois", color = RichXColors.TextSecondary)
+                if (updatePhase != "installing") {
+                    TextButton(onClick = { update = null }) {
+                        Text(
+                            if (updatePhase == "downloading") "Cancelar" else "Depois",
+                            color = RichXColors.TextSecondary
+                        )
+                    }
                 }
             }
         )

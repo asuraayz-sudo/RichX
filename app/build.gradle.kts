@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = richxVersionCode
-        versionName = "0.0.2"
+        versionName = "0.0.3"
     }
 
     signingConfigs {
