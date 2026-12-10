@@ -369,7 +369,13 @@ fun ScreenHeader(
                     .offset(y = HeaderRowHeight + HeaderExpandedTitleTop + titleHeight + 8.dp)
                     .wrapContentHeight(unbounded = true)
                     .fillMaxWidth()
-                    .alpha(1f - c),
+                    .graphicsLayer {
+                        alpha = (1f - c * 2.6f).coerceIn(0f, 1f)
+                        renderEffect = BlurEffectCache.element(
+                            (c * 3f).coerceIn(0f, 1f) * 18f,
+                            android.graphics.Shader.TileMode.DECAL
+                        )
+                    },
                 style = MaterialTheme.typography.bodyLarge,
                 color = RichXColors.TextSecondary
             )
