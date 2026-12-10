@@ -215,7 +215,8 @@ fun RichXRoot() {
                     packageName = pkg,
                     label = label,
                     onBack = { navController.popBackStack() },
-                    onSave = viewModel::saveAppIntegration
+                    onSave = viewModel::saveAppIntegration,
+                    onRemove = viewModel::removeAppIntegration
                 )
             }
 

@@ -213,7 +213,9 @@ fun AppsIntegrationScreen(
         Spacer(Modifier.height(10.dp))
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             items(apps) { entry ->
-                val configured = data.appIntegrations.any { it.packageName == entry.packageName }
+                val saved = data.appIntegrations.firstOrNull { it.packageName == entry.packageName }
+                val configured = saved != null && saved.enabled &&
+                    ((saved.useCustomRpc && saved.customPresetId.isNotBlank()) || saved.useNativeRpc)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -226,8 +228,16 @@ fun AppsIntegrationScreen(
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(entry.label, color = RichXColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            if (configured) "Integração configurada" else entry.packageName,
-                            color = if (configured) RichXColors.Green else RichXColors.TextTertiary,
+                            when {
+                                configured -> "Integração configurada"
+                                saved != null -> "Integração desativada"
+                                else -> entry.packageName
+                            },
+                            color = when {
+                                configured -> RichXColors.Green
+                                saved != null -> RichXColors.Orange
+                                else -> RichXColors.TextTertiary
+                            },
                             fontSize = 12.sp
                         )
                     }
@@ -244,7 +254,8 @@ fun AppIntegrationScreen(
     packageName: String,
     label: String,
     onBack: () -> Unit,
-    onSave: (AppIntegration) -> Unit
+    onSave: (AppIntegration) -> Unit,
+    onRemove: (String) -> Unit
 ) {
     val context = LocalContext.current
     val existing = remember(packageName) { data.appIntegrations.firstOrNull { it.packageName == packageName } }
@@ -254,11 +265,18 @@ fun AppIntegrationScreen(
     var pickingPreset by remember { mutableStateOf(false) }
     val preset = data.presets.firstOrNull { it.id == integration.customPresetId }
 
-    fun save() {
-        onSave(integration.copy(label = integration.label.ifBlank { label }, enabled = true))
+    fun commit() {
+        val normalized = integration.copy(label = integration.label.ifBlank { label })
+        val hasRpc = (normalized.useCustomRpc && normalized.customPresetId.isNotBlank()) ||
+            normalized.useNativeRpc
+        if (!hasRpc) {
+            if (existing != null) onRemove(packageName)
+            return
+        }
+        if (normalized != existing) onSave(normalized)
     }
     BackHandler {
-        save()
+        commit()
         onBack()
     }
 
@@ -273,12 +291,12 @@ fun AppIntegrationScreen(
             title = label,
             subtitle = "Quando “Jogando” este aplicativo",
             onBack = {
-                save()
+                commit()
                 onBack()
             },
             trailing = {
                 TextButton(onClick = {
-                    save()
+                    commit()
                     onBack()
                 }) { Text("Salvar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) }
             }
