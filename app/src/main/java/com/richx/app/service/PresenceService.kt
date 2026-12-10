@@ -544,7 +544,7 @@ class PresenceService : Service() {
 
     private suspend fun syncLyrics() {
         val data = snapshot
-        if (!data.enabled || !data.automation.enabled || presenceStopping) {
+        if (integrationKey != null || !data.enabled || !data.automation.enabled || presenceStopping) {
             lyricsOverrideActive = false
             lyricsLastLine = null
             lyricsTrackKey = null
@@ -676,7 +676,10 @@ class PresenceService : Service() {
     private fun updateNotification(state: DiscordManager.State) {
         val preset = snapshot.activePreset
         val account = snapshot.activeAccount
-        if (!snapshot.enabled && snapshot.automation.enabled && snapshot.automation.autoStart) {
+        val integrationsOn = snapshot.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) } ||
+            (snapshot.youtube.connected && snapshot.youtube.enabled)
+        if (!snapshot.enabled && (integrationsOn ||
+                (snapshot.automation.enabled && snapshot.automation.autoStart))) {
             val (title, text) = when (state) {
                 is DiscordManager.State.Idle -> "RichX • automação" to "Automação ligada"
                 is DiscordManager.State.Connecting -> "RichX • automação" to "Conectando ao Discord…"
