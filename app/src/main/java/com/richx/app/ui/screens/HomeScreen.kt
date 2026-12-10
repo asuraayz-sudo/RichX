@@ -268,15 +268,16 @@ private fun HomeHeader(
     val density = LocalDensity.current
     var collapsedHeightPx by remember { mutableIntStateOf(0) }
     val rowHeight = 44.dp
-    val logoSize = rowHeight - 6.dp * c
     val expandedTop = 26.dp
+    val logoSize = rowHeight - 6.dp * c
     val scale = 1f + (0.62f - 1f) * c
     val collapsedHeight = with(density) { collapsedHeightPx.toDp() }
-    val collapsedTop = (rowHeight - collapsedHeight * 0.62f) / 2f + 18.dp
-    val targetY = collapsedTop - (rowHeight + expandedTop)
+    val collapsedTop = (logoSize - collapsedHeight * 0.62f) / 2f
+    val titleTop = (rowHeight + expandedTop) + (collapsedTop - (rowHeight + expandedTop)) * c
+    val titleX = 50.dp * c
     val blurPx = sin(c * PI.toFloat()) * 26f
 
-    Column(modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxWidth().height(rowHeight + 122.dp * (1f - c))) {
         Row(
             Modifier.fillMaxWidth().height(rowHeight).reveal(0),
             verticalAlignment = Alignment.CenterVertically
@@ -310,58 +311,50 @@ private fun HomeHeader(
         }
         Box(
             Modifier
+                .offset(x = titleX, y = titleTop)
+                .wrapContentHeight(unbounded = true)
                 .fillMaxWidth()
-                .height(122.dp * (1f - c))
+                .padding(end = 64.dp)
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = scale
+                    scaleY = scale
+                    renderEffect = BlurEffectCache.element(
+                        blurPx,
+                        android.graphics.Shader.TileMode.DECAL
+                    )
+                }
         ) {
-            Box(
-                Modifier
-                    .offset(y = expandedTop)
-                    .wrapContentHeight(unbounded = true)
+            Text(
+                text = tr(
+                    "Bom ver você, ${account?.displayName ?: "visitante"}!",
+                    "Good to see you, ${account?.displayName ?: "guest"}!"
+                ),
+                color = RichXColors.TextPrimary,
+                fontSize = 34.sp,
+                lineHeight = 39.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1.3).sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = 64.dp)
-                    .graphicsLayer {
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = 50.dp.toPx() * c
-                        translationY = targetY.toPx() * c
-                        renderEffect = BlurEffectCache.element(
-                            blurPx,
-                            android.graphics.Shader.TileMode.DECAL
-                        )
-                    }
-            ) {
-                Text(
-                    text = tr(
-                        "Bom ver você, ${account?.displayName ?: "visitante"}!",
-                        "Good to see you, ${account?.displayName ?: "guest"}!"
-                    ),
-                    color = RichXColors.TextPrimary,
-                    fontSize = 34.sp,
-                    lineHeight = 39.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1.3).sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = (1f - c * 1.6f).coerceIn(0f, 1f) }
-                )
-                Text(
-                    text = tr("Início", "Home"),
-                    color = RichXColors.TextPrimary,
-                    fontSize = 34.sp,
-                    lineHeight = 39.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1.3).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { collapsedHeightPx = it.height }
-                        .graphicsLayer { alpha = ((c - 0.25f) / 0.75f).coerceIn(0f, 1f) }
-                )
-            }
+                    .graphicsLayer { alpha = (1f - c * 1.6f).coerceIn(0f, 1f) }
+            )
+            Text(
+                text = tr("Início", "Home"),
+                color = RichXColors.TextPrimary,
+                fontSize = 34.sp,
+                lineHeight = 39.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1.3).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { collapsedHeightPx = it.height }
+                    .graphicsLayer { alpha = ((c - 0.25f) / 0.75f).coerceIn(0f, 1f) }
+            )
         }
     }
 }
