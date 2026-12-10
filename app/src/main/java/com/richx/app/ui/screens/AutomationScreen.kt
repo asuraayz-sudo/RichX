@@ -747,6 +747,11 @@ private fun EventNode(
                     lyricsEnabled = node.lyricsEnabled,
                     onToggleLyrics = {
                         val enabling = !node.lyricsEnabled
+                        if (!enabling) {
+                            val rpcIds = links.filter { it.from == node.id }.map { it.to }.toSet()
+                            val lyricsIds = nodes.filter { it.isLyrics }.map { it.id }.toSet()
+                            links = links.filterNot { it.from in rpcIds && it.to in lyricsIds }
+                        }
                         if (enabling && node.activityType != 2) {
                             onChange(node.copy(activityType = 2, lyricsEnabled = true))
                         } else {

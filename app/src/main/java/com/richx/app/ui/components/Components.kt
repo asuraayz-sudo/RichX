@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -57,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +81,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.richx.app.R
@@ -99,6 +104,14 @@ import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.formatDate
 import com.richx.app.util.shortId
+import kotlin.math.PI
+import kotlin.math.sin
+
+private const val HeaderTitleCollapsedScale = 0.62f
+private const val HeaderTitleMorphMaxBlurPx = 26f
+private val HeaderRowHeight = 42.dp
+private val HeaderExpandedTitleTop = 26.dp
+private val HeaderCollapsedTitleX = 54.dp
 
 @Composable
 fun RichXLogo(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = RichXColors.TextPrimary) {
@@ -303,54 +316,67 @@ fun ScreenHeader(
     collapse: Float = 0f
 ) {
     val c = collapse.coerceIn(0f, 1f)
-    val logoSize = 42.dp - 6.dp * c
+    val density = LocalDensity.current
+    var titleHeightPx by remember { mutableIntStateOf(0) }
     val blockHeight = (if (subtitle.isNullOrBlank()) 72.dp else 108.dp) * (1f - c)
-    Column(modifier.fillMaxWidth().reveal(0)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val scale = lerp(1f, HeaderTitleCollapsedScale, c)
+    val titleHeight = with(density) { titleHeightPx.toDp() }
+    val collapsedTop = (HeaderRowHeight - titleHeight * HeaderTitleCollapsedScale) / 2f
+    val targetY = collapsedTop - (HeaderRowHeight + HeaderExpandedTitleTop)
+    val blurPx = sin(c * PI.toFloat()) * HeaderTitleMorphMaxBlurPx
+
+    Box(modifier.fillMaxWidth().height(HeaderRowHeight + blockHeight)) {
+        Row(
+            Modifier.fillMaxWidth().height(HeaderRowHeight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (onBack != null) {
                 CircleIconButton(Icons.Filled.ArrowBack, onBack)
             } else {
-                RichXLogo(size = logoSize)
+                RichXLogo(size = HeaderRowHeight)
             }
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f).alpha(c).padding(start = 12.dp, end = 8.dp),
-                color = RichXColors.TextPrimary,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(Modifier.weight(1f))
             trailing?.invoke(this)
         }
-        Column(
-            Modifier
+        Text(
+            text = title,
+            modifier = Modifier
+                .offset(y = HeaderRowHeight + HeaderExpandedTitleTop)
+                .wrapContentHeight(unbounded = true)
                 .fillMaxWidth()
-                .height(blockHeight)
-                .clipToBounds()
-        ) {
-            Spacer(Modifier.height(26.dp))
+                .padding(end = 64.dp)
+                .onSizeChanged { titleHeightPx = it.height }
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = HeaderCollapsedTitleX.toPx() * c
+                    translationY = targetY.toPx() * c
+                    renderEffect = BlurEffectCache.element(
+                        blurPx,
+                        android.graphics.Shader.TileMode.DECAL
+                    )
+                },
+            style = MaterialTheme.typography.displayLarge,
+            color = RichXColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (!subtitle.isNullOrBlank()) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.displayLarge,
-                color = RichXColors.TextPrimary,
-                modifier = Modifier.graphicsLayer {
-                    alpha = 1f - c
-                    translationY = -18.dp.toPx() * c
-                }
+                text = subtitle,
+                modifier = Modifier
+                    .offset(y = HeaderRowHeight + HeaderExpandedTitleTop + titleHeight + 8.dp)
+                    .wrapContentHeight(unbounded = true)
+                    .fillMaxWidth()
+                    .alpha(1f - c),
+                style = MaterialTheme.typography.bodyLarge,
+                color = RichXColors.TextSecondary
             )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = RichXColors.TextSecondary,
-                    modifier = Modifier.alpha(1f - c)
-                )
-            }
         }
     }
 }
+
 @Composable
 fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

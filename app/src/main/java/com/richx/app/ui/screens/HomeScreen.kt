@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -25,7 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,17 +37,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.richx.app.data.Account
 import com.richx.app.data.AppData
 import com.richx.app.discord.DiscordManager
+import com.richx.app.ui.components.BlurEffectCache
 import com.richx.app.ui.components.ChevronDown
 import com.richx.app.ui.components.DiscordBadge
 import com.richx.app.ui.components.EmptyState
@@ -65,6 +73,8 @@ import com.richx.app.ui.motion.reveal
 import com.richx.app.ui.components.SectionHeader
 import com.richx.app.ui.theme.RichXColors
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun HomeScreen(
@@ -254,21 +264,23 @@ private fun HomeHeader(
     modifier: Modifier = Modifier
 ) {
     val c = collapse.coerceIn(0f, 1f)
+    val density = LocalDensity.current
+    var collapsedHeightPx by remember { mutableIntStateOf(0) }
+    val rowHeight = 44.dp
+    val expandedTop = 26.dp
+    val scale = lerp(1f, 0.62f, c)
+    val collapsedHeight = with(density) { collapsedHeightPx.toDp() }
+    val collapsedTop = (rowHeight - collapsedHeight * 0.62f) / 2f
+    val targetY = collapsedTop - (rowHeight + expandedTop)
+    val blurPx = sin(c * PI.toFloat()) * 26f
+
     Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().reveal(0),
+            Modifier.fillMaxWidth().height(rowHeight).reveal(0),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RichXLogo(size = 44.dp - 6.dp * c)
-            Text(
-                text = "Bom ver você...",
-                modifier = Modifier.weight(1f).alpha(c).padding(start = 12.dp, end = 8.dp),
-                color = RichXColors.TextPrimary,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            RichXLogo(size = rowHeight)
+            Spacer(Modifier.weight(1f))
             Box(
                 Modifier
                     .size(42.dp)
@@ -294,27 +306,57 @@ private fun HomeHeader(
                 }
             }
         }
-        Column(
+        Box(
             Modifier
                 .fillMaxWidth()
                 .height(122.dp * (1f - c))
-                .clipToBounds()
         ) {
-            Spacer(Modifier.height(26.dp))
-            Text(
-                text = "Bom ver você, ${account?.displayName ?: "visitante"}!",
-                color = RichXColors.TextPrimary,
-                fontSize = 34.sp,
-                lineHeight = 39.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-1.3).sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer {
-                    alpha = 1f - c
-                    translationY = -16.dp.toPx() * c
-                }
-            )
+            Box(
+                Modifier
+                    .offset(y = expandedTop)
+                    .wrapContentHeight(unbounded = true)
+                    .fillMaxWidth()
+                    .padding(end = 64.dp)
+                    .graphicsLayer {
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = 56.dp.toPx() * c
+                        translationY = targetY.toPx() * c
+                        renderEffect = BlurEffectCache.element(
+                            blurPx,
+                            android.graphics.Shader.TileMode.DECAL
+                        )
+                    }
+            ) {
+                Text(
+                    text = "Bom ver você, ${account?.displayName ?: "visitante"}!",
+                    color = RichXColors.TextPrimary,
+                    fontSize = 34.sp,
+                    lineHeight = 39.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-1.3).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = (1f - c * 1.6f).coerceIn(0f, 1f) }
+                )
+                Text(
+                    text = "Início",
+                    color = RichXColors.TextPrimary,
+                    fontSize = 34.sp,
+                    lineHeight = 39.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-1.3).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { collapsedHeightPx = it.height }
+                        .graphicsLayer { alpha = ((c - 0.25f) / 0.75f).coerceIn(0f, 1f) }
+                )
+            }
         }
     }
 }

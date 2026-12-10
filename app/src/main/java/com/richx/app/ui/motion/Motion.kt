@@ -159,7 +159,7 @@ fun FrostedHeader(
 }
 
 private val HeaderCollapseEasing = CubicBezierEasing(0.57f, 0.53f, 0f, 1f)
-private const val HeaderCollapseDurationMs = 700
+private const val HeaderCollapseDurationMs = 900
 
 @Composable
 fun rememberHeaderCollapse(state: LazyListState): Float {
