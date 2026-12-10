@@ -2,7 +2,6 @@ package com.richx.app.ui.screens
 
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
@@ -71,7 +70,6 @@ import androidx.core.graphics.drawable.toBitmap
 import com.richx.app.data.AppData
 import com.richx.app.data.AppIntegration
 import com.richx.app.data.Preset
-import com.richx.app.service.RichXNotificationListener
 import com.richx.app.ui.components.GlassCard
 import com.richx.app.ui.components.PrimaryButton
 import com.richx.app.ui.components.RichSearchField
@@ -82,7 +80,7 @@ import com.richx.app.ui.theme.RichXColors
 private data class InstalledApp(val packageName: String, val label: String)
 
 @Composable
-fun IntegrationsScreen(onBack: () -> Unit, onOpenApps: () -> Unit, onOpenYouTube: () -> Unit) {
+fun IntegrationsScreen(onBack: () -> Unit, onOpenApps: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -93,7 +91,7 @@ fun IntegrationsScreen(onBack: () -> Unit, onOpenApps: () -> Unit, onOpenYouTube
     ) {
         ScreenHeader(
             title = "Integrações",
-            subtitle = "Conecte aplicativos e serviços ao seu Rich Presence",
+            subtitle = "Conecte aplicativos ao seu Rich Presence",
             onBack = onBack
         )
         IntegrationEntry(
@@ -102,15 +100,9 @@ fun IntegrationsScreen(onBack: () -> Unit, onOpenApps: () -> Unit, onOpenYouTube
             subtitle = "Mostre o que você está jogando ou usando",
             onClick = onOpenApps
         )
-        IntegrationEntry(
-            glyph = { YouTubeGlyph(Modifier.size(34.dp)) },
-            title = "YouTube",
-            subtitle = "Mostre o vídeo que você está assistindo",
-            onClick = onOpenYouTube
-        )
         Spacer(Modifier.height(8.dp))
         Text(
-            "As integrações usam o acesso de uso do Android e o acesso a notificações para detectar o app ou vídeo em primeiro plano.",
+            "A integração usa o acesso de uso do Android para detectar o aplicativo em primeiro plano.",
             color = RichXColors.TextTertiary,
             fontSize = 13.sp,
             lineHeight = 18.sp
@@ -524,142 +516,6 @@ private fun Connector() {
 }
 
 @Composable
-fun YouTubeIntegrationScreen(
-    data: AppData,
-    onBack: () -> Unit,
-    onUpdate: (com.richx.app.data.YouTubeIntegration) -> Unit
-) {
-    val context = LocalContext.current
-    var tick by remember { mutableStateOf(0) }
-    val usage = remember(tick) { hasUsageAccess(context) }
-    val notifications = remember(tick) { hasNotificationAccess(context) }
-    val yt = data.youtube
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) tick++
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-    ) {
-        ScreenHeader(
-            title = "YouTube",
-            subtitle = "Rich Presence do vídeo em reprodução",
-            onBack = onBack
-        )
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(RichXColors.SurfaceSoft),
-                        contentAlignment = Alignment.Center
-                    ) { YouTubeGlyph(Modifier.size(32.dp)) }
-                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        Text(if (yt.connected) "YouTube conectado" else "Conectar YouTube", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (yt.connected) "A detecção está pronta para uso" else "Usa o acesso a notificações para ler o vídeo atual",
-                            color = RichXColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                    if (yt.connected) {
-                        TextButton(onClick = { onUpdate(yt.copy(connected = false, enabled = false)) }) {
-                            Text("Desconectar", color = RichXColors.TextTertiary, fontSize = 12.sp)
-                        }
-                    }
-                }
-                if (!yt.connected) {
-                    Spacer(Modifier.height(12.dp))
-                    PrimaryButton("Conectar conta do YouTube", onClick = {
-                        onUpdate(yt.copy(connected = true, enabled = true))
-                    })
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            PermissionCard(
-                title = "Acesso de uso",
-                subtitle = "Detecta quando o YouTube está em primeiro plano",
-                granted = usage,
-                onClick = {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-                    tick++
-                }
-            )
-            Spacer(Modifier.height(10.dp))
-            PermissionCard(
-                title = "Acesso a notificações",
-                subtitle = "Lê título, canal e progresso do vídeo",
-                granted = notifications,
-                onClick = {
-                    runCatching { context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
-                    tick++
-                }
-            )
-            Spacer(Modifier.height(14.dp))
-            GlassCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Ativar Rich Presence", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text("Mostra “Assistindo YouTube” enquanto o vídeo reproduz", color = RichXColors.TextSecondary, fontSize = 13.sp)
-                    }
-                    RichSwitch(yt.enabled, onCheckedChange = { onUpdate(yt.copy(enabled = it)) })
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Imagem da sessão", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text("Usa a arte disponibilizada pelo YouTube, quando houver", color = RichXColors.TextSecondary, fontSize = 13.sp)
-                    }
-                    RichSwitch(yt.useChannelIcon, onCheckedChange = { onUpdate(yt.copy(useChannelIcon = it)) })
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "O RichX mostra o título do vídeo, o canal e uma barra de progresso sincronizada com a posição real. Ao pausar ou fechar o vídeo, a RPC é removida.",
-                color = RichXColors.TextTertiary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp
-            )
-            Spacer(Modifier.height(28.dp))
-        }
-    }
-}
-
-@Composable
-private fun PermissionCard(title: String, subtitle: String, granted: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(RichXColors.Surface)
-            .border(1.dp, RichXColors.Stroke, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = RichXColors.TextPrimary, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = RichXColors.TextSecondary, fontSize = 12.sp)
-        }
-        Text(
-            if (granted) "Concedido" else "Permitir",
-            color = if (granted) RichXColors.Green else RichXColors.TextPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Icon(Icons.Filled.KeyboardArrowRight, null, tint = RichXColors.TextTertiary, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
 private fun AppIcon(context: Context, packageName: String, size: androidx.compose.ui.unit.Dp) {
     val bitmap = remember(packageName, size) {
         runCatching {
@@ -701,27 +557,6 @@ private fun GamepadGlyph(modifier: Modifier, tint: Color) {
     }
 }
 
-@Composable
-private fun YouTubeGlyph(modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        drawRoundRect(
-            Color(0xFFFF0033),
-            topLeft = Offset(w * 0.02f, h * 0.18f),
-            size = androidx.compose.ui.geometry.Size(w * 0.96f, h * 0.64f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.22f)
-        )
-        val play = Path().apply {
-            moveTo(w * 0.42f, h * 0.35f)
-            lineTo(w * 0.42f, h * 0.65f)
-            lineTo(w * 0.66f, h * 0.5f)
-            close()
-        }
-        drawPath(play, Color.White)
-    }
-}
-
 private fun hasUsageAccess(context: Context): Boolean {
     val ops = context.getSystemService(AppOpsManager::class.java) ?: return false
     val mode = if (Build.VERSION.SDK_INT >= 29) {
@@ -731,12 +566,6 @@ private fun hasUsageAccess(context: Context): Boolean {
         ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
     }
     return mode == AppOpsManager.MODE_ALLOWED
-}
-
-private fun hasNotificationAccess(context: Context): Boolean {
-    val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
-    val component = ComponentName(context, RichXNotificationListener::class.java)
-    return enabled.split(':').any { it.equals(component.flattenToString(), ignoreCase = true) }
 }
 
 private fun installedApps(context: Context): List<InstalledApp> {

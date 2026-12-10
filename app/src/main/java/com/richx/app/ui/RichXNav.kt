@@ -64,7 +64,6 @@ import com.richx.app.ui.screens.AppIntegrationScreen
 import com.richx.app.ui.screens.AppsIntegrationScreen
 import com.richx.app.ui.screens.IntegrationsScreen
 import com.richx.app.ui.screens.SettingsScreen
-import com.richx.app.ui.screens.YouTubeIntegrationScreen
 import com.richx.app.ui.theme.RichXColors
 import com.richx.app.util.AppLog
 import com.richx.app.util.UpdateChecker
@@ -192,8 +191,7 @@ fun RichXRoot() {
             composable("integrations") {
                 IntegrationsScreen(
                     onBack = { navController.popBackStack() },
-                    onOpenApps = { navController.navigate("integrations/apps") },
-                    onOpenYouTube = { navController.navigate("integrations/youtube") }
+                    onOpenApps = { navController.navigate("integrations/apps") }
                 )
             }
 
@@ -217,14 +215,6 @@ fun RichXRoot() {
                     onBack = { navController.popBackStack() },
                     onSave = viewModel::saveAppIntegration,
                     onRemove = viewModel::removeAppIntegration
-                )
-            }
-
-            composable("integrations/youtube") {
-                YouTubeIntegrationScreen(
-                    data = data,
-                    onBack = { navController.popBackStack() },
-                    onUpdate = { updated -> viewModel.updateYouTube { updated } }
                 )
             }
 

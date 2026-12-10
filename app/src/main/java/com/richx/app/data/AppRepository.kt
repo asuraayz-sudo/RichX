@@ -124,10 +124,6 @@ class AppRepository(private val context: Context) {
         data.copy(appIntegrations = data.appIntegrations.filterNot { it.packageName == packageName })
     }
 
-    suspend fun updateYouTube(transform: (YouTubeIntegration) -> YouTubeIntegration) = update { data ->
-        data.copy(youtube = transform(data.youtube))
-    }
-
     suspend fun setLightTheme(light: Boolean) = update { it.copy(lightTheme = light) }
 
     suspend fun exportBackup(uri: Uri, data: AppData): Result<Unit> = withContext(Dispatchers.IO) {

@@ -10,7 +10,6 @@ import com.richx.app.data.AppData
 import com.richx.app.data.AppIntegration
 import com.richx.app.data.AutomationGraph
 import com.richx.app.data.Preset
-import com.richx.app.data.YouTubeIntegration
 import com.richx.app.service.PresenceService
 import com.richx.app.util.Appearance
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,9 +50,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun integrationWanted(d: AppData): Boolean =
         d.activeAccount != null && (
-            d.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) } ||
-                (d.youtube.connected && d.youtube.enabled)
-            )
+            d.appIntegrations.any {
+                it.enabled && ((it.useCustomRpc && it.customPresetId.isNotBlank()) || it.useNativeRpc)
+            }
+        )
 
     private fun startService() = PresenceService.start(getApplication())
 
@@ -206,13 +206,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun removeAppIntegration(packageName: String) {
         viewModelScope.launch { repository.removeAppIntegration(packageName) }
-    }
-
-    fun updateYouTube(transform: (YouTubeIntegration) -> YouTubeIntegration) {
-        viewModelScope.launch {
-            repository.updateYouTube(transform)
-            PresenceService.start(getApplication())
-        }
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

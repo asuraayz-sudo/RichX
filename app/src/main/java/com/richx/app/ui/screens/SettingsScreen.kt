@@ -397,7 +397,7 @@ fun SettingsScreen(
             }
         }
 
-        if (rowFilter("Integrações") || rowFilter("Aplicativos") || rowFilter("YouTube")) {
+        if (rowFilter("Integrações") || rowFilter("Aplicativos")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -408,7 +408,7 @@ fun SettingsScreen(
                     InfoRow(
                         icon = Icons.Filled.PlayArrow,
                         title = "Integrações",
-                        subtitle = "Aplicativos e YouTube no seu Rich Presence",
+                        subtitle = "Aplicativos no seu Rich Presence",
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },

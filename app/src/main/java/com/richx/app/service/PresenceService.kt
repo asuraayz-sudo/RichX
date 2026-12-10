@@ -4,10 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
-import android.content.ComponentName
-import android.media.MediaMetadata
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -315,8 +311,9 @@ class PresenceService : Service() {
     private fun sync(data: AppData) {
         val account = data.activeAccount
         val preset = data.activePreset
-        val monitorIntegrations = data.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) } ||
-            (data.youtube.connected && data.youtube.enabled)
+        val monitorIntegrations = data.appIntegrations.any {
+            it.enabled && ((it.useCustomRpc && it.customPresetId.isNotBlank()) || it.useNativeRpc)
+        }
         val monitorAutomation = (data.automation.enabled && data.automation.autoStart &&
             data.automation.links.isNotEmpty() && account != null) || (monitorIntegrations && account != null)
         if (!data.enabled) {
@@ -326,7 +323,12 @@ class PresenceService : Service() {
                 val signature = "monitor:${account.id}:${account.token.hashCode()}"
                 if (signature != lastSignature) {
                     lastSignature = signature
-                    goForeground(buildNotification("Automação ativa", "Aguardando um evento para iniciar o RPC"))
+                    goForeground(
+                        buildNotification(
+                            if (monitorIntegrations) "Integrações ativas" else "Automação ativa",
+                            if (monitorIntegrations) "Aguardando um app para iniciar o RPC" else "Aguardando um evento para iniciar o RPC"
+                        )
+                    )
                     scope.launch {
                         app.discord.stopAndWait()
                         app.discord.monitor(account)
@@ -342,7 +344,7 @@ class PresenceService : Service() {
                 val signature = "monitor:${account.id}:${account.token.hashCode()}"
                 if (signature != lastSignature) {
                     lastSignature = signature
-                    goForeground(buildNotification("Integrações ativas", "Aguardando um app ou vídeo para iniciar o RPC"))
+                    goForeground(buildNotification("Integrações ativas", "Aguardando um app para iniciar o RPC"))
                     scope.launch {
                         app.discord.stopAndWait()
                         app.discord.monitor(account)
@@ -399,51 +401,20 @@ class PresenceService : Service() {
     private suspend fun tickIntegrations() {
         val data = snapshot
         val account = data.activeAccount ?: return
-        val appActive = data.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) }
-        val ytActive = data.youtube.connected && data.youtube.enabled
-        if (!appActive && !ytActive) {
-            if (integrationKey != null) clearIntegration(account, data)
-            return
+        val appActive = data.appIntegrations.any {
+            it.enabled && ((it.useCustomRpc && it.customPresetId.isNotBlank()) || it.useNativeRpc)
         }
-
-        if (ytActive) {
-            val yt = resolveYouTube()
-            if (yt != null) {
-                val key = "yt|${yt.title}|${yt.channel}|${yt.duration}"
-                if (key != integrationKey) {
-                    integrationKey = key
-                    val now = System.currentTimeMillis()
-                    val preset = Preset(
-                        id = "__youtube__",
-                        name = "YouTube",
-                        activityName = "YouTube",
-                        activityType = 3,
-                        details = yt.title.take(128),
-                        state = yt.channel.take(128),
-                        largeImage = if (data.youtube.useChannelIcon) yt.art else "",
-                        largeText = "YouTube",
-                        showElapsed = false,
-                        mediaDurationSeconds = (yt.duration / 1000L).toInt(),
-                        holdMediaProgress = true
-                    )
-                    app.discord.apply(account, preset, now - yt.position)
-                    AppLog.d("INTEG", "YouTube · ${yt.title.take(48)}")
-                }
-                return
-            }
-        }
-
         if (!appActive) {
             if (integrationKey != null) clearIntegration(account, data)
             return
         }
         val foreground = foregroundPackage()
         val integration = data.appIntegrations.firstOrNull {
-            it.enabled && it.packageName == foreground && (it.useCustomRpc || it.useNativeRpc)
+            it.enabled && it.packageName == foreground &&
+                ((it.useCustomRpc && it.customPresetId.isNotBlank()) || it.useNativeRpc)
         }
         if (integration == null) {
-            val key = integrationKey
-            if (key != null && !key.startsWith("yt|")) clearIntegration(account, data)
+            if (integrationKey != null) clearIntegration(account, data)
             return
         }
         val custom = if (integration.useCustomRpc) data.presets.firstOrNull { it.id == integration.customPresetId } else null
@@ -508,44 +479,6 @@ class PresenceService : Service() {
         }
         return latest
     }
-
-    @Suppress("DEPRECATION")
-    private fun resolveYouTube(): YouTubeState? {
-        val manager = getSystemService(MediaSessionManager::class.java) ?: return null
-        val component = ComponentName(this, RichXNotificationListener::class.java)
-        val sessions = runCatching { manager.getActiveSessions(component) }.getOrNull() ?: return null
-        val controller = sessions.firstOrNull { it.packageName == "com.google.android.youtube" } ?: return null
-        val playback = controller.playbackState ?: return null
-        if (playback.state != PlaybackState.STATE_PLAYING) return null
-        val metadata = controller.metadata ?: return null
-        val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-            ?: return null
-        val channel = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-            ?: "YouTube"
-        var duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
-        if (duration <= 0) duration = 0
-        val elapsed = if (playback.lastPositionUpdateTime > 0) {
-            System.currentTimeMillis() - playback.lastPositionUpdateTime
-        } else 0L
-        var position = playback.position + (elapsed * playback.playbackSpeed).toLong().coerceAtLeast(0)
-        if (position < 0) position = 0
-        if (duration > 0) position = position.coerceAtMost(duration)
-        val art = metadata.getString(MediaMetadata.METADATA_KEY_ART_URI)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
-            ?: ""
-        return YouTubeState(title, channel, duration, position, art)
-    }
-
-    private data class YouTubeState(
-        val title: String,
-        val channel: String,
-        val duration: Long,
-        val position: Long,
-        val art: String
-    )
 
     private suspend fun syncLyrics() {
         val data = snapshot
@@ -681,8 +614,9 @@ class PresenceService : Service() {
     private fun updateNotification(state: DiscordManager.State) {
         val preset = snapshot.activePreset
         val account = snapshot.activeAccount
-        val integrationsOn = snapshot.appIntegrations.any { it.enabled && (it.useCustomRpc || it.useNativeRpc) } ||
-            (snapshot.youtube.connected && snapshot.youtube.enabled)
+        val integrationsOn = snapshot.appIntegrations.any {
+            it.enabled && ((it.useCustomRpc && it.customPresetId.isNotBlank()) || it.useNativeRpc)
+        }
         if (!snapshot.enabled && (integrationsOn ||
                 (snapshot.automation.enabled && snapshot.automation.autoStart))) {
             val (title, text) = when (state) {

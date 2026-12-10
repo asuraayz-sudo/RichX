@@ -131,13 +131,6 @@ data class AppIntegration(
 )
 
 @Serializable
-data class YouTubeIntegration(
-    val connected: Boolean = false,
-    val enabled: Boolean = false,
-    val useChannelIcon: Boolean = false
-)
-
-@Serializable
 data class AppData(
     val accounts: List<Account> = emptyList(),
     val activeAccountId: String? = null,
@@ -153,8 +146,7 @@ data class AppData(
     val lightTheme: Boolean = false,
     val onboarded: Boolean = false,
     val automation: AutomationGraph = AutomationGraph(),
-    val appIntegrations: List<AppIntegration> = emptyList(),
-    val youtube: YouTubeIntegration = YouTubeIntegration()
+    val appIntegrations: List<AppIntegration> = emptyList()
 ) {
     val activeAccount: Account?
         get() = accounts.firstOrNull { it.id == activeAccountId } ?: accounts.firstOrNull()
