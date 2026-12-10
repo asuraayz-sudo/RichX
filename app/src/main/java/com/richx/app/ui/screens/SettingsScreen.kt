@@ -104,7 +104,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showAbout = false },
             containerColor = RichXColors.SurfaceElevated,
-            title = { Text("Sobre o RichX", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) },
+            title = { Text(tr("Sobre o RichX", "About RichX"), color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
                     "RichX 1.0.0\n\n" +
@@ -118,7 +118,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAbout = false }) {
-                    Text("Fechar", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Fechar", "Close"), color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -345,7 +345,8 @@ fun SettingsScreen(
 
         val rowFilter: (String) -> Boolean = { title -> query.isBlank() || title.contains(query, ignoreCase = true) }
 
-        if (rowFilter("Backup") || rowFilter("Exportar") || rowFilter("Importar") || rowFilter("Sessão")) {
+        if (rowFilter("Backup") || rowFilter("Exportar") || rowFilter("Importar") || rowFilter("Sessão") ||
+            rowFilter("Export") || rowFilter("Import") || rowFilter("Session")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -355,8 +356,8 @@ fun SettingsScreen(
                 ) {
                     InfoRow(
                         icon = Icons.Filled.Share,
-                        title = "Backup da sessão",
-                        subtitle = "Exportar presets, contas e ajustes",
+                        title = tr("Backup da sessão", "Session backup"),
+                        subtitle = tr("Exportar presets, contas e ajustes", "Export presets, accounts and settings"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
@@ -366,8 +367,8 @@ fun SettingsScreen(
                     )
                     InfoRow(
                         icon = Icons.Filled.Edit,
-                        title = "Importar backup",
-                        subtitle = "Restaurar presets, contas e ajustes",
+                        title = tr("Importar backup", "Import backup"),
+                        subtitle = tr("Restaurar presets, contas e ajustes", "Restore presets, accounts and settings"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
@@ -379,7 +380,8 @@ fun SettingsScreen(
             }
         }
 
-        if (rowFilter("Automatizar") || rowFilter("Automação") || rowFilter("Eventos")) {
+        if (rowFilter("Automatizar") || rowFilter("Automação") || rowFilter("Eventos") ||
+            rowFilter("Automation") || rowFilter("Event")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -400,7 +402,7 @@ fun SettingsScreen(
             }
         }
 
-        if (rowFilter("Integrações") || rowFilter("Aplicativos")) {
+        if (rowFilter("Integrações") || rowFilter("Aplicativos") || rowFilter("Integrations") || rowFilter("Apps")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -483,8 +485,8 @@ fun SettingsScreen(
                 ) {
                     InfoRow(
                         icon = Icons.Filled.PlayArrow,
-                        title = "Discord",
-                        subtitle = "Presença, conexão e conta ativa",
+                        title = tr("Discord", "Discord"),
+                        subtitle = tr("Presença, conexão e conta ativa", "Presence, connection and active account"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
@@ -494,7 +496,7 @@ fun SettingsScreen(
             }
         }
 
-        if (rowFilter("Contas")) {
+        if (rowFilter("Contas") || rowFilter("Accounts")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -515,7 +517,7 @@ fun SettingsScreen(
             }
         }
 
-        if (rowFilter("Sobre") || rowFilter("RichX")) {
+        if (rowFilter("Sobre") || rowFilter("RichX") || rowFilter("About")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -536,7 +538,7 @@ fun SettingsScreen(
             }
         }
 
-        if (rowFilter("GitHub") || rowFilter("Repositório")) {
+        if (rowFilter("GitHub") || rowFilter("Repositório") || rowFilter("Repository")) {
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -546,8 +548,8 @@ fun SettingsScreen(
                 ) {
                     InfoRow(
                         icon = Icons.Filled.Share,
-                        title = "Repositório no GitHub",
-                        subtitle = "asuraayz-sudo/RichX",
+                        title = tr("Repositório no GitHub", "GitHub repository"),
+                        subtitle = tr("asuraayz-sudo/RichX", "asuraayz-sudo/RichX"),
                         trailing = {
                             Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = RichXColors.TextTertiary)
                         },
