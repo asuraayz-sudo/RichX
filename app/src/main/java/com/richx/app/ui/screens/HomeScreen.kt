@@ -265,11 +265,9 @@ private fun HomeHeader(
     val rowHeight = 44.dp
     val expandedTop = 26.dp
     val logoSize = rowHeight - 6.dp * c
-    val scale = 1f + (0.62f - 1f) * c
-    val collapsedTop = 7.dp
-    val titleTop = (rowHeight + expandedTop) + (collapsedTop - (rowHeight + expandedTop)) * c
-    val titleX = 50.dp * c
-    val blurPx = sin(c * PI.toFloat()) * 26f
+    val scale = 1f + (0.86f - 1f) * c
+    val titleTop = rowHeight + expandedTop
+    val blurPx = sin(c * PI.toFloat()) * 22f
 
     Box(modifier.fillMaxWidth().height(rowHeight + 122.dp * (1f - c))) {
         Row(
@@ -277,6 +275,24 @@ private fun HomeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             RichXLogo(size = logoSize)
+            Text(
+                text = tr("Início", "Home"),
+                color = RichXColors.TextPrimary,
+                fontSize = 21.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .graphicsLayer {
+                        alpha = ((c - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                        renderEffect = BlurEffectCache.element(
+                            (1f - c) * 14f,
+                            android.graphics.Shader.TileMode.DECAL
+                        )
+                    }
+            )
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier
@@ -305,7 +321,7 @@ private fun HomeHeader(
         }
         Box(
             Modifier
-                .offset(x = titleX, y = titleTop)
+                .offset(y = titleTop)
                 .wrapContentHeight(unbounded = true)
                 .fillMaxWidth()
                 .padding(end = 64.dp)
@@ -333,20 +349,10 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { alpha = (1f - c * 1.6f).coerceIn(0f, 1f) }
-            )
-            Text(
-                text = tr("Início", "Home"),
-                color = RichXColors.TextPrimary,
-                fontSize = 34.sp,
-                lineHeight = 39.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-1.3).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { alpha = ((c - 0.25f) / 0.75f).coerceIn(0f, 1f) }
+                    .graphicsLayer {
+                        alpha = (1f - c * 1.4f).coerceIn(0f, 1f)
+                        translationY = (-24.dp.toPx()) * c
+                    }
             )
         }
     }
