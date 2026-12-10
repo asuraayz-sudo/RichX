@@ -27,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,8 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -265,14 +262,11 @@ private fun HomeHeader(
     modifier: Modifier = Modifier
 ) {
     val c = collapse.coerceIn(0f, 1f)
-    val density = LocalDensity.current
-    var collapsedHeightPx by remember { mutableIntStateOf(0) }
     val rowHeight = 44.dp
     val expandedTop = 26.dp
     val logoSize = rowHeight - 6.dp * c
     val scale = 1f + (0.62f - 1f) * c
-    val collapsedHeight = with(density) { collapsedHeightPx.toDp() }
-    val collapsedTop = (logoSize - collapsedHeight * 0.62f) / 2f
+    val collapsedTop = 7.dp
     val titleTop = (rowHeight + expandedTop) + (collapsedTop - (rowHeight + expandedTop)) * c
     val titleX = 50.dp * c
     val blurPx = sin(c * PI.toFloat()) * 26f
@@ -352,7 +346,6 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onSizeChanged { collapsedHeightPx = it.height }
                     .graphicsLayer { alpha = ((c - 0.25f) / 0.75f).coerceIn(0f, 1f) }
             )
         }
