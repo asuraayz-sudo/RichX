@@ -312,7 +312,13 @@ fun AppIntegrationScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Text(
+                "Se as duas RPCs estiverem ativas, a RPC CUSTOM tem prioridade.",
+                color = RichXColors.TextTertiary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+            )
+            Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

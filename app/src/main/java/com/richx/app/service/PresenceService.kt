@@ -457,7 +457,12 @@ class PresenceService : Service() {
         integrationKey = key
         val now = System.currentTimeMillis()
         if (custom != null) {
-            app.discord.apply(account, custom, now)
+            val appId = custom.appId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                ?: DEFAULT_RICHX_APP_ID
+            val resolved = withContext(Dispatchers.IO) {
+                app.discord.resolvePresetAssets(custom.copy(appId = appId), account.token, appId)
+            }
+            app.discord.apply(account, resolved, now)
             AppLog.d("INTEG", "app ${integration.label} · preset ${custom.name}")
         } else {
             val native = Preset(
