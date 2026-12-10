@@ -223,7 +223,7 @@ fun RichXRoot() {
                 YouTubeIntegrationScreen(
                     data = data,
                     onBack = { navController.popBackStack() },
-                    onUpdate = viewModel::updateYouTube
+                    onUpdate = { updated -> viewModel.updateYouTube { updated } }
                 )
             }
 

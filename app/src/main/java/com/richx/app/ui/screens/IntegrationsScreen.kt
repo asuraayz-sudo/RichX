@@ -307,7 +307,7 @@ fun AppIntegrationScreen(
                         Text("Integração ativa", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                         Text("Remove a RPC quando o aplicativo fecha", color = RichXColors.TextSecondary, fontSize = 13.sp)
                     }
-                    RichSwitch(integration.enabled) { integration = integration.copy(enabled = it) }
+                    RichSwitch(integration.enabled, onCheckedChange = { integration = integration.copy(enabled = it) })
                 }
             }
             Spacer(Modifier.height(28.dp))
@@ -542,7 +542,7 @@ fun YouTubeIntegrationScreen(
                         Text("Ativar Rich Presence", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                         Text("Mostra “Assistindo YouTube” enquanto o vídeo reproduz", color = RichXColors.TextSecondary, fontSize = 13.sp)
                     }
-                    RichSwitch(yt.enabled) { onUpdate(yt.copy(enabled = it)) }
+                    RichSwitch(yt.enabled, onCheckedChange = { onUpdate(yt.copy(enabled = it)) })
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -550,7 +550,7 @@ fun YouTubeIntegrationScreen(
                         Text("Imagem da sessão", color = RichXColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                         Text("Usa a arte disponibilizada pelo YouTube, quando houver", color = RichXColors.TextSecondary, fontSize = 13.sp)
                     }
-                    RichSwitch(yt.useChannelIcon) { onUpdate(yt.copy(useChannelIcon = it)) }
+                    RichSwitch(yt.useChannelIcon, onCheckedChange = { onUpdate(yt.copy(useChannelIcon = it)) })
                 }
             }
             Spacer(Modifier.height(14.dp))
