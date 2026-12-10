@@ -268,10 +268,11 @@ private fun HomeHeader(
     val density = LocalDensity.current
     var collapsedHeightPx by remember { mutableIntStateOf(0) }
     val rowHeight = 44.dp
+    val logoSize = rowHeight - 6.dp * c
     val expandedTop = 26.dp
     val scale = 1f + (0.62f - 1f) * c
     val collapsedHeight = with(density) { collapsedHeightPx.toDp() }
-    val collapsedTop = (rowHeight - collapsedHeight * 0.62f) / 2f
+    val collapsedTop = (rowHeight - collapsedHeight * 0.62f) / 2f + 7.dp
     val targetY = collapsedTop - (rowHeight + expandedTop)
     val blurPx = sin(c * PI.toFloat()) * 26f
 
@@ -280,7 +281,7 @@ private fun HomeHeader(
             Modifier.fillMaxWidth().height(rowHeight).reveal(0),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RichXLogo(size = rowHeight)
+            RichXLogo(size = logoSize)
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier
@@ -322,7 +323,7 @@ private fun HomeHeader(
                         transformOrigin = TransformOrigin(0f, 0f)
                         scaleX = scale
                         scaleY = scale
-                        translationX = 56.dp.toPx() * c
+                        translationX = 50.dp.toPx() * c
                         translationY = targetY.toPx() * c
                         renderEffect = BlurEffectCache.element(
                             blurPx,

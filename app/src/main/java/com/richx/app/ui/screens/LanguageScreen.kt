@@ -125,7 +125,7 @@ private fun LanguageOption(
 @Composable
 fun FlagIcon(code: String, modifier: Modifier = Modifier) {
     Canvas(modifier.clip(RoundedCornerShape(5.dp))) {
-        if (code == "br") {
+        if (code == "br" || code == "pt") {
             drawRect(Color(0xFF009B3A))
             val diamond = Path().apply {
                 moveTo(size.width / 2f, size.height * 0.14f)

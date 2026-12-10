@@ -411,7 +411,7 @@ fun AccountsScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().frostSource(hazeState),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 180.dp + topInset, bottom = 210.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 194.dp + topInset, bottom = 210.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         if (data.accounts.isEmpty()) {
