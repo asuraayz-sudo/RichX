@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,9 +41,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -72,6 +76,7 @@ import com.richx.app.ui.theme.RichXColors
 import com.richx.app.ui.tr
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
@@ -262,16 +267,24 @@ private fun HomeHeader(
     modifier: Modifier = Modifier
 ) {
     val c = collapse.coerceIn(0f, 1f)
+    val density = LocalDensity.current
+    var rootPosition by remember { mutableStateOf(Offset.Zero) }
+    var collapsedAbsolute by remember { mutableStateOf(Offset.Zero) }
     val rowHeight = 44.dp
     val expandedTop = 26.dp
+    val expandedY = with(density) { (rowHeight + expandedTop).toPx() }
     val logoSize = rowHeight - 6.dp * c
-    val scale = 1f + (0.86f - 1f) * c
-    val titleTop = rowHeight + expandedTop
-    val blurPx = sin(c * PI.toFloat()) * 22f
+    val scale = 1f + (0.62f - 1f) * c
+    val blurPx = sin(c * PI.toFloat()) * 26f
 
-    Box(modifier.fillMaxWidth().height(rowHeight + 122.dp * (1f - c))) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(rowHeight + 122.dp * (1f - c))
+            .onGloballyPositioned { rootPosition = it.positionInRoot() }
+    ) {
         Row(
-            Modifier.fillMaxWidth().height(rowHeight).reveal(0),
+            Modifier.fillMaxWidth().height(rowHeight),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RichXLogo(size = logoSize)
@@ -285,12 +298,9 @@ private fun HomeHeader(
                 maxLines = 1,
                 modifier = Modifier
                     .padding(start = 12.dp)
-                    .graphicsLayer {
-                        alpha = ((c - 0.45f) / 0.55f).coerceIn(0f, 1f)
-                        renderEffect = BlurEffectCache.element(
-                            (1f - c) * 14f,
-                            android.graphics.Shader.TileMode.DECAL
-                        )
+                    .graphicsLayer { alpha = 0f }
+                    .onGloballyPositioned { coords ->
+                        collapsedAbsolute = coords.positionInRoot()
                     }
             )
             Spacer(Modifier.weight(1f))
@@ -321,7 +331,13 @@ private fun HomeHeader(
         }
         Box(
             Modifier
-                .offset(y = titleTop)
+                .offset {
+                    val targetX = collapsedAbsolute.x - rootPosition.x
+                    val targetY = collapsedAbsolute.y - rootPosition.y
+                    val x = targetX * c
+                    val y = expandedY + (targetY - expandedY) * c
+                    IntOffset(x.roundToInt(), y.roundToInt())
+                }
                 .wrapContentHeight(unbounded = true)
                 .fillMaxWidth()
                 .padding(end = 64.dp)
@@ -349,10 +365,20 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = (1f - c * 1.4f).coerceIn(0f, 1f)
-                        translationY = (-24.dp.toPx()) * c
-                    }
+                    .graphicsLayer { alpha = (1f - c * 1.6f).coerceIn(0f, 1f) }
+            )
+            Text(
+                text = tr("Início", "Home"),
+                color = RichXColors.TextPrimary,
+                fontSize = 34.sp,
+                lineHeight = 39.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1.3).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = ((c - 0.25f) / 0.75f).coerceIn(0f, 1f) }
             )
         }
     }
