@@ -407,9 +407,9 @@ class PresenceService : Service() {
         }
 
         if (ytActive) {
-            val yt = resolveYouTube(data)
+            val yt = resolveYouTube()
             if (yt != null) {
-                val key = "yt|${yt.first}|${yt.second}|${yt.third}|${yt.fourth}"
+                val key = "yt|${yt.title}|${yt.channel}|${yt.duration}"
                 if (key != integrationKey) {
                     integrationKey = key
                     val now = System.currentTimeMillis()
@@ -418,15 +418,16 @@ class PresenceService : Service() {
                         name = "YouTube",
                         activityName = "YouTube",
                         activityType = 3,
-                        details = yt.first.take(128),
-                        state = yt.second.take(128),
-                        largeText = if (data.youtube.useChannelIcon) yt.second.take(128) else "YouTube",
+                        details = yt.title.take(128),
+                        state = yt.channel.take(128),
+                        largeImage = if (data.youtube.useChannelIcon) yt.art else "",
+                        largeText = "YouTube",
                         showElapsed = false,
-                        mediaDurationSeconds = (yt.third / 1000L).toInt(),
+                        mediaDurationSeconds = (yt.duration / 1000L).toInt(),
                         holdMediaProgress = true
                     )
-                    app.discord.apply(account, preset, now - yt.fourth)
-                    AppLog.d("INTEG", "YouTube · ${yt.first.take(48)}")
+                    app.discord.apply(account, preset, now - yt.position)
+                    AppLog.d("INTEG", "YouTube · ${yt.title.take(48)}")
                 }
                 return
             }
@@ -504,7 +505,7 @@ class PresenceService : Service() {
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveYouTube(data: AppData): Quadruple<String, String, Long, Long>? {
+    private fun resolveYouTube(): YouTubeState? {
         val manager = getSystemService(MediaSessionManager::class.java) ?: return null
         val component = ComponentName(this, RichXNotificationListener::class.java)
         val sessions = runCatching { manager.getActiveSessions(component) }.getOrNull() ?: return null
@@ -526,10 +527,20 @@ class PresenceService : Service() {
         var position = playback.position + (elapsed * playback.playbackSpeed).toLong().coerceAtLeast(0)
         if (position < 0) position = 0
         if (duration > 0) position = position.coerceAtMost(duration)
-        return Quadruple(title, channel, duration, position)
+        val art = metadata.getString(MediaMetadata.METADATA_KEY_ART_URI)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+            ?: ""
+        return YouTubeState(title, channel, duration, position, art)
     }
 
-    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+    private data class YouTubeState(
+        val title: String,
+        val channel: String,
+        val duration: Long,
+        val position: Long,
+        val art: String
+    )
 
     private suspend fun syncLyrics() {
         val data = snapshot
