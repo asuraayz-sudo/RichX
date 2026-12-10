@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -82,7 +84,11 @@ private data class InstalledApp(val packageName: String, val label: String)
 @Composable
 fun IntegrationsScreen(onBack: () -> Unit, onOpenApps: () -> Unit, onOpenYouTube: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         ScreenHeader(
@@ -164,7 +170,13 @@ fun AppsIntegrationScreen(
             query.isBlank() || it.label.contains(query, ignoreCase = true)
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
         ScreenHeader(
             title = "Aplicativos",
             subtitle = "Escolha um aplicativo para configurar",
@@ -250,7 +262,13 @@ fun AppIntegrationScreen(
         onBack()
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+    ) {
         ScreenHeader(
             title = label,
             subtitle = "Quando “Jogando” este aplicativo",
@@ -507,7 +525,13 @@ fun YouTubeIntegrationScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
         ScreenHeader(
             title = "YouTube",
             subtitle = "Rich Presence do vídeo em reprodução",
